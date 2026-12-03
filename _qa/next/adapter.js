@@ -3,6 +3,7 @@
 (() => {
  const identity=()=>localStorage.fixtureUser || null;
  const auth={
+  getSession:async()=>({data:{session:identity()?{user:{id:identity()}}:null},error:null}),
   getUser:async()=>({data:{user:identity()?{id:identity(),email:"fixture@example.test"}:null}}),
   onAuthStateChange:()=>({data:{subscription:{unsubscribe(){}}}}),
   signOut:async()=>{localStorage.removeItem("fixtureUser");return {error:null};}

@@ -193,3 +193,15 @@ body.orbit-home{position:relative;--spark:radial-gradient(ellipse 3.5px 1px at 5
 .motion-off .logo-track .drifting-logo,.effects-suspended .logo-track .drifting-logo{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){.logo-track.in-view .drifting-logo{animation-play-state:paused}}
 .orbit-home .station>header a{display:inline-flex;gap:.25em;align-items:center;min-height:44px;padding-inline:.35em}
+
+.orbit-home .flight-deck {grid-template-columns:minmax(0,1fr)}
+.orbit-home .portal-grid {align-items:stretch}
+.orbit-home .portal-grid .post-station,.orbit-home .portal-grid [data-home-radio] {grid-column:1/-1}
+.home-intro,.home-shortcuts,.home-settings {box-sizing:border-box;width:100%;padding:.65rem 1rem;background:#fff2dc;color:#362636;border:3px double #89715b}
+.home-intro,.home-shortcuts {display:flex;align-items:center;gap:.35rem .9rem;flex-wrap:wrap}
+.home-intro p,.home-shortcuts p {margin:0;flex:1 0 100%}
+.home-intro a,.home-intro button,.home-shortcuts a {display:inline-flex;align-items:center;min-height:44px;color:#33274b}
+.home-intro button {border:1px solid #89715b;border-radius:.25rem;background:#efc9e9;font:inherit;padding:.25rem .75rem;cursor:pointer}
+.home-settings summary {cursor:pointer;min-height:32px}
+.home-settings label {display:block;min-height:28px}
+.orbit-home [data-preview] .article-list article>p:last-child {display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}

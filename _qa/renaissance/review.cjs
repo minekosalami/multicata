@@ -20,7 +20,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await p.evaluate(()=>document.fonts.ready);await p.waitForTimeout(100);
  if(slug==='index'){
  await p.locator('.record-row').first().waitFor();
- await p.locator('select[aria-label="Sort music"]').selectOption('liked');await p.locator('.record-row').first().waitFor();
+ assert.equal(await p.locator("[data-library=home] .record-row").count(),3);
  }
  report.push(await p.evaluate(({slug,width})=>({slug,width,overflow:document.documentElement.scrollWidth-innerWidth,h:document.documentElement.scrollHeight,forms:document.forms.length}),{slug,width}));
  if(!release || (slug==='index' && [360,1440].includes(width)))await p.screenshot({path:path.join(out,slug+'-'+width+'.jpg'),type:'jpeg',quality:75,fullPage:slug==='index'});

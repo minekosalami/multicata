@@ -96,16 +96,16 @@ const out=process.env.RADIO_QA_DIR||__dirname;
   await a.waitForFunction(()=>window.boundaryRefreshed,null,{timeout:4000});
   const aligned=await a.evaluate(()=>{
     const bounds=selector=>document.querySelector(selector).getBoundingClientRect();
-    const radio=bounds('.radio-widget'), reference=bounds('.flight-deck'), music=bounds('#music'), posts=bounds('#posts');
-    return music.top===posts.top && radio.top>=Math.max(music.bottom,posts.bottom) &&
-        Math.abs(radio.left-reference.left)<1 && Math.abs(radio.right-reference.right)<1 && Math.abs(radio.height-reference.height)<1;
+    const radio=bounds('.radio-widget'), reference=bounds('.portal-grid'), music=bounds('#music'), articles=bounds('#reading');
+    return music.top===articles.top && radio.top>=Math.max(music.bottom,articles.bottom) &&
+        Math.abs(radio.left-reference.left)<1 && Math.abs(radio.right-reference.right)<1;
   });
-  assert(aligned,'Radio should match the wide reference row beneath Music and Posts');
+  assert(aligned,'Radio should span the grid beneath the Music and Articles previews');
   await a.locator('.radio-widget').screenshot({path:path.join(out,'widget.png')});
   await a.getByRole('button',{name:'Radio power'}).click();
   const playing=p=>p.waitForFunction(()=>window.metrics.streams.some(m=>!m.paused&&m.currentTime>1));
-  await playing(a);await b.goto(url+'index.html');await b.locator('.site-nav').getByRole('link',{name:'Radio',exact:true}).click();
-  await b.locator('[data-air].on').waitFor();assert.equal(await b.locator('.site-nav [aria-current=page]').innerText(),'Radio');
+  await playing(a);await b.goto(url+'index.html');await b.locator('.radio-widget').getByRole('link',{name:'More about mCata Radio'}).click();
+  await b.locator('[data-air].on').waitFor();assert.equal(await b.locator('.site-nav [aria-current=page]').textContent(),'Radio');
   await b.getByRole('button',{name:'Radio power'}).click();await playing(b);
   // A native element can briefly be paused between station entries. Capture the
   // timestamp from the same poll that finds playback, and bound the transition.

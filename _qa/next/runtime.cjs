@@ -10,9 +10,10 @@ const server=http.createServer((req,res)=>{
  if(range){const start=Number(range[1]),end=Math.min(Number(range[2]||size-1),size-1);if(start>end)return res.writeHead(416).end();res.writeHead(206,{'content-range':'bytes '+start+'-'+end+'/'+size,'content-length':end-start+1,'content-type':mime[path.extname(f)],'accept-ranges':'bytes'});return fs.createReadStream(f,{start,end}).pipe(res);}
  res.writeHead(200,{'content-type':mime[path.extname(f)],'content-length':size});fs.createReadStream(f).pipe(res);
 });
- async function openVisitor(browser,db,errors,id,width=1280,existingContext){
+ async function openVisitor(browser,db,errors,id,width=1280,existingContext,{welcome=false}={}){
   const ctx=existingContext || await browser.newContext({viewport:{width,height:width===360?780:850},hasTouch:width===360,isMobile:width===360});
   await ctx.exposeBinding('qaDB',require('./bridge.cjs')(db));
+  if(!welcome)await ctx.addInitScript(()=>sessionStorage.setItem('multicata-welcome-seen','1'));
   if(id)await ctx.addInitScript(id=>localStorage.fixtureUser=id,id);
   await ctx.route('**/*',r=>{
    const url=r.request().url();

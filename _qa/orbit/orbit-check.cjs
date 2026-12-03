@@ -97,7 +97,7 @@ const {database,asUser,ids:[listener,creator,other]}=require('../next/local-db.c
  await p.waitForTimeout(500);await p.mouse.wheel(0,1200);await p.waitForTimeout(450);
  assert(await p.evaluate(()=>{const a=document.querySelector('audio');return a.playbackRate===.5&&!a.paused&&a.currentTime>window.t0+.3;}));
  checks.push('Native MP3 advanced at half speed through the visible orbit and a wheel scroll.');
- await p.getByRole('button',{name:'Close player controls'}).click();await p.locator('.site-nav>a').filter({hasText:'Articles'}).click();
+ await p.getByRole('button',{name:'Close player controls'}).click();await p.getByRole('link',{name:'Read articles',exact:true}).click();
  await p.frameLocator('.player-page').getByRole('heading',{name:'All Articles',exact:true}).waitFor();
  assert.equal(await p.locator('.orbit-stage').evaluate(e=>e.classList.contains('orbit-running')),false);
  checks.push('System reduction retained three decoded images without orbit animation. Navigating away while playing suspended the parent homepage.');

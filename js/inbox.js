@@ -71,7 +71,10 @@
                 if (anchor) history.scrollTop += anchor.getBoundingClientRect().top - offset;
             }
             const unread = visible.filter(m => m.recipient === user.id && !m.is_read).map(m => m.id);
-            if (unread.length && !document.hidden) await result(supabaseClient.from("private_messages").update({is_read:true}).in("id",unread));
+            if (unread.length && !document.hidden) {
+                await result(supabaseClient.from("private_messages").update({is_read:true}).in("id",unread));
+                window.dispatchEvent(new Event("messagesread"));
+            }
             blocked = Boolean(await result(supabaseClient.from("message_blocks").select("blocked").eq("blocker",user.id).eq("blocked",peer).maybeSingle()));
             block.hidden = false;
             block.textContent = blocked ? "Unblock" : "Block";

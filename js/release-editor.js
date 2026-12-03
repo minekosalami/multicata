@@ -14,23 +14,54 @@
  const localFiles=(mode,payload)=>draftFiles(me.id,id,mode,payload);
  function navigate(path){const href=new URL(path,location.href).href;if(!window.multiCataPlayer?.navigate(href))location.replace(href);}
  function blank(){return {id:crypto.randomUUID(),title:"",credits:"",description:""};}
+ const selected=new Set();
+ function fileSize(bytes){
+    return new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(bytes/1048576)+" MB";
+ }
+ function selectFiles(values){
+    const accepted=[],errors=[];
+    for(const file of values){
+        try{recordingFileType(file);accepted.push(file);}
+        catch(error){errors.push(file.name+". "+error.message);}
+    }
+    el("recording-feedback").textContent=errors.join(" ");
+    return accepted;
+ }
+ function renderSources(){
+    const choices=el("existing"),query=el("track-filter").value.trim().toLowerCase();
+    const available=catalog.filter(t=>!songs.some(s=>s.id===t.id)&&(!t.release_id||t.release_id===id));
+    choices.replaceChildren();
+    for(const track of available.filter(t=>t.title.toLowerCase().includes(query))){
+        const label=MC.node("label"),box=MC.node("input");
+        box.type="checkbox";box.checked=selected.has(track.id);
+        box.onchange=()=>{
+            if(box.checked)selected.add(track.id);else selected.delete(track.id);
+            el("add-existing").disabled=!selected.size;
+        };
+        label.append(box,track.title);choices.append(label);
+    }
+    if(!choices.childElementCount)choices.append(MC.node("p",available.length?"No matching tracks.":"No published tracks available to add."));
+    el("add-existing").disabled=!selected.size;
+ }
  function render(){
     const box=el("songs");box.replaceChildren();
     el("classification").textContent=songs.length?songs.length+" tracks · "+(songs.length<3?"Single":songs.length<6?"EP":"Album"):"No songs yet";
+    const pending=songs.filter(song=>!song.audio_path&&!song.existing&&files[song.id]);
+    const bytes=pending.reduce((sum,song)=>sum+files[song.id].size,0);
+    el("recording-total").textContent=pending.length?fileSize(bytes)+" to upload across "+pending.length+(pending.length===1?" track.":" tracks."):"";
     for(const [i,song] of songs.entries()){
         const row=MC.node("fieldset");row.append(MC.node("legend","Song "+(i+1)));
         for(const [key,label,max] of [["title","Track title",150],["description","Track description",2000],["credits","Credits",1000]]){
             const wrap=MC.node("label",label),input=MC.node(key==="title"?"input":"textarea");input.maxLength=max;input.value=song[key]||"";input.oninput=()=>song[key]=input.value;wrap.append(input);row.append(wrap);
         }
         if(song.existing||song.audio_path)row.append(MC.node("small","Recording attached"));
-        else {const label=MC.node("label",files[song.id]?.name||"Choose audio"),input=MC.node("input");input.type="file";input.accept=fields.files.accept;
-            input.onchange=()=>{if(input.files[0]){files[song.id]=input.files[0];song.title||=input.files[0].name.replace(/\.[^.]+$/,"");render();}};label.append(input);row.append(label);}
+        else {const label=MC.node("label",files[song.id]?files[song.id].name+" · "+fileSize(files[song.id].size):"Choose audio"),input=MC.node("input");input.type="file";input.accept=fields.files.accept;
+            input.onchange=()=>{const [file]=selectFiles(input.files);input.value="";if(file){files[song.id]=file;song.title||=file.name.replace(/\.[^.]+$/,"");render();}};label.append(input);row.append(label);}
         for(const [text,step] of [["Move up",-1],["Move down",1]]){const b=MC.button(text,()=>{[songs[i],songs[i+step]]=[songs[i+step],songs[i]];render();});b.disabled=!songs[i+step];row.append(b);}
         row.append(MC.button("Remove song",async()=>{if((song.title||files[song.id]||song.existing)&&!await communityDialog("Remove this song from the release?","Remove song"))return;songs.splice(i,1);delete files[song.id];render();}));
         box.append(row);
     }
-    const choices=el("existing");choices.replaceChildren(new Option("Choose a song",""));
-    for(const t of catalog)if(!songs.some(s=>s.id===t.id)&&(!t.release_id||t.release_id===id))choices.add(new Option(t.title,t.id));
+    renderSources();
  }
  function data(){return {title:fields.title.value.trim(),description:fields.description.value,genre:fields.genre.value,cover,pendingCover:Boolean(files.cover),revision,songs};}
  async function saveDraft(saveFiles=true){
@@ -44,21 +75,34 @@
  function run(task){return async event=>{event?.preventDefault();if(busy)return;busy=true;form.inert=true;el("drafts").disabled=true;
     try{await task();}catch(e){status.textContent=e.message||"Could not save. Please try again.";}finally{busy=false;form.inert=false;el("drafts").disabled=false;}};}
  fields.art.onchange=()=>{if(fields.art.files[0])files.cover=fields.art.files[0];};
- fields.files.onchange=()=>{for(const f of fields.files.files){const s=blank();s.title=f.name.replace(/\.[^.]+$/,"");songs.push(s);files[s.id]=f;}fields.files.value="";render();};
- el("blank").onclick=()=>{songs.push(blank());render();};el("add-existing").onclick=()=>{const t=catalog.find(t=>t.id===el("existing").value);if(t){songs.push({...t,existing:true});render();}};
+ fields.files.onchange=()=>{for(const f of selectFiles(fields.files.files)){const s=blank();s.title=f.name.replace(/\.[^.]+$/,"");songs.push(s);files[s.id]=f;}fields.files.value="";render();};
+ el("blank").onclick=()=>{songs.push(blank());render();};el("track-filter").oninput=renderSources;
+ el("add-existing").onclick=()=>{
+    for(const track of catalog)if(selected.has(track.id))songs.push({...track,existing:true});
+    selected.clear();el("existing-picker").open=false;render();
+ };
  el("save-draft").onclick=run(async()=>{await saveDraft();status.textContent="Draft saved. Unpublished audio files stay on this device.";});
- el("drafts").onchange=run(async()=>{const d=draftRows.find(x=>x.id===el("drafts").value);if(!d)return;id=d.id;files=await localFiles("get")||{};populate(d.content);if(d.content.cover&&!d.content.pendingCover)delete files.cover;status.textContent="Draft opened.";});
+ el("drafts").onchange=run(async()=>{const d=draftRows.find(x=>x.id===el("drafts").value);if(!d)return;id=d.id;selected.clear();files=await localFiles("get")||{};populate(d.content);if(d.content.cover&&!d.content.pendingCover)delete files.cover;status.textContent="Draft opened.";});
  el("delete-draft").onclick=run(async()=>{if(!await communityDialog("Delete this release draft?","Delete draft"))return;await source(supabaseClient.from("creator_drafts").delete().eq("id",id));await localFiles("delete");navigate("release-editor.html");});
  form.onsubmit=run(async()=>{
     if(!fields.title.value.trim()||!fields.genre.value||!songs.length||songs.some(s=>!s.title.trim()||(!s.audio_path&&!s.existing&&!files[s.id])))throw Error("Enter the release title, genre and a title and recording for each song.");
     if(songs.length>100)throw Error("Choose up to 100 songs per release.");
-    for(const song of songs){if(!song.audio_path&&!song.existing && files[song.id]?.size>50*1048576)throw Error("Choose a song that is 50 MB or smaller.");}
+    const ready=new Map();
+    if(files.cover)await validateImage(files.cover);
+    for(const [i,song] of songs.entries()){
+        if(song.audio_path||song.existing)continue;
+        status.textContent="Checking song "+(i+1)+" of "+songs.length+"…";
+        try{
+            const recording=await recordingUpload(files[song.id]);
+            if(!Number.isFinite(recording.seconds)||recording.seconds<1)throw Error("Choose a readable recording at least one second long.");
+            ready.set(song.id,recording);
+        }catch(error){throw Error("Song "+(i+1)+" ("+song.title+"). "+error.message);}
+    }
     await saveDraft();
-    if(files.cover){const art=me.id+"/"+crypto.randomUUID()+(files.cover.type==="image/png"?".png":".jpg");await validateImage(files.cover);await MC.rpc("reserve_release_file",{target:id,bucket_name:"community-images",object_path:art});
+    if(files.cover){const art=me.id+"/"+crypto.randomUUID()+(files.cover.type==="image/png"?".png":".jpg");await MC.rpc("reserve_release_file",{target:id,bucket_name:"community-images",object_path:art});
            const upload=await uploadPublicMedia("community-images",art,files.cover,{cacheControl:"86400",contentType:files.cover.type});if(upload.error)throw upload.error;cover=art;delete files.cover;await saveDraft(false);}
     for(const [i,s] of songs.entries()){
-        if(s.audio_path||s.existing)continue;
-        const recording=await recordingUpload(files[s.id]);if(!Number.isFinite(recording.seconds)||recording.seconds<1)throw Error("Song "+(i+1)+" needs a readable duration of at least one second.");
+        const recording=ready.get(s.id);if(!recording)continue;
         const path=me.id+"/"+s.id+"."+recording.extension;
         await MC.rpc("reserve_release_file",{target:id,bucket_name:"creator-music",object_path:path});
         status.textContent="Uploading song "+(i+1)+" of "+songs.length+"…";

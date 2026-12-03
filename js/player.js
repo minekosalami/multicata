@@ -2,6 +2,8 @@
     const nav = document.querySelector(".site-nav");
     const defaultTitle = "GrassCats Pop · LLiosette (Unmixed & Unmastered)";
     const source = new URL("../audio/GrassCatsPopM.mp3", document.currentScript.src);
+    const bundledId="00000000-0000-4000-8000-000000000041";
+    let trackId=bundledId;
     let host;
     try { host = parent !== window && parent.multiCataPlayer; } catch { /* External embed. */ }
 
@@ -107,7 +109,10 @@
             return url.href===source.href || (url.origin==="https://ncmizvdipzjwiknslohn.supabase.co" && url.pathname.startsWith("/storage/v1/object/public/creator-music/"));
         } catch {return false;}
     }
-    function current() {return {src:audio.src,title:caption.textContent};}
+    function current() {return {src:audio.src,title:caption.textContent,id:trackId};}
+    function identifyTrack(id,src){
+        return src===source.href?bundledId:/^[a-f0-9-]{36}$/i.test(id||"")?id:null;
+    }
     function drawQueue(){
         if(!queueItems)return;
         queueLabel.textContent="Queue · "+upcoming.length;
@@ -135,6 +140,7 @@
         const src=new URL(song.src,source).href;
         if(audio.src!==src)audio.src=src;
         else audio.currentTime=0;
+        trackId=identifyTrack(song.id,src);
         caption.textContent=song.title;
         drawQueue();audio.play().then(remember).catch(()=>show(true));
     }
@@ -167,7 +173,7 @@
         if (!audio) return;
         try {
             sessionStorage.setItem("multicata-listening", JSON.stringify({
-                src:audio.src,title:caption.textContent,time:audio.currentTime,speed,previous,upcoming
+                ...current(),time:audio.currentTime,speed,previous,upcoming
             }));
         } catch { /* Storage can be disabled by the browser. */ }
     }
@@ -184,6 +190,7 @@
             upcoming=Array.isArray(saved.upcoming)?saved.upcoming.filter(validTrack):[];
             if (Number.isFinite(saved.speed)) speed = Math.max(.5, Math.min(1, saved.speed));
             audio.src = url.href;
+            trackId=identifyTrack(saved.id,url.href);
             caption.textContent = saved.title;
             audio.currentTime = Math.max(0,saved.time);
         } catch { /* Start with the featured track if the session expired. */ }
@@ -235,7 +242,22 @@
         library.href=new URL("../html/favorites.html",source).href;
         library.textContent="Favorite Music";
         const footer=document.createElement("footer");
-        footer.append(library,close);
+        const share=document.createElement("details"),more=document.createElement("summary");
+        more.textContent="…";more.setAttribute("aria-label","More player actions");
+        const copy=document.createElement("button"),fallback=document.createElement("input");
+        copy.type="button";copy.textContent="Copy link at current time";
+        fallback.readOnly=true;fallback.hidden=true;fallback.setAttribute("aria-label","Track link at current time");
+        copy.onclick=async()=>{
+            if(!trackId){copy.textContent="Play a track from its page to share it";return;}
+            const url=new URL("../html/track.html",scriptBase);
+            url.searchParams.set("id",trackId);
+            url.searchParams.set("t",Math.floor(audio.currentTime));
+            try{await navigator.clipboard.writeText(url.href);copy.textContent="Link copied";}
+            catch{fallback.value=url.href;fallback.hidden=false;fallback.select();}
+        };
+        share.addEventListener("toggle",()=>{copy.textContent="Copy link at current time";fallback.hidden=true;});
+        share.append(more,copy,fallback);
+        footer.append(library,share,close);
         panel.append(caption,audio,transport,queueBox,footer);
         document.body.append(panel);
         panel.hidden = true;
@@ -302,8 +324,17 @@
                 if(started) previous.push(current());
                 audio.src=src;
             }
+            trackId=identifyTrack(track?.id,audio.src);
             caption.textContent = track?.title || defaultTitle;
             if (audio.readyState && audio.currentTime >= audio.duration) audio.currentTime = 0;
+            if(Number.isFinite(track?.startTime) && track.startTime>0){
+                const target=audio.src;
+                const seek=()=>{
+                    if(audio.src===target && Number.isFinite(audio.duration))
+                        audio.currentTime=Math.min(track.startTime,Math.max(0,audio.duration-.25));
+                };
+                if(audio.readyState)seek();else audio.addEventListener("loadedmetadata",seek,{once:true});
+            }
             audio.play().then(remember).catch(() => show(true));
         }
     }

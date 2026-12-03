@@ -60,7 +60,7 @@
         return area;
     }
     async function listing(root){
-        const preview=root.hasAttribute("data-preview"),limit=preview?6:12;
+        const preview=root.hasAttribute("data-preview"),limit=preview?2:12;
         const featured = !preview && new URLSearchParams(location.search).get("view") === "featured";
         let moderator = false;
         if (!preview) {
@@ -173,7 +173,8 @@
                         observer.observe(img);
                     }
                     const excerpt=row.excerpt.replace(/!\[[^\]]*\]\([^)]*(?:\)|$)/g,"").replace(/\[([^\]]+)\]\([^)]*(?:\)|$)/g,"$1").replace(/^## /gm,"").replace(/\*\*|_/g,"").replace(/\s+/g," ").trim();
-                    if(excerpt)entry.append(node("p",excerpt.length>150?excerpt.slice(0,147)+"…":excerpt));
+                    const max=preview?90:150;
+                    if(excerpt)entry.append(node("p",excerpt.length>max?excerpt.slice(0,max-1)+"…":excerpt));
                     if (moderator && !row.featured) {
                         const approve = button("Approve", async () => {
                             approve.disabled = true;

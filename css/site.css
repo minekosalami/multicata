@@ -253,3 +253,54 @@ html { scroll-padding-top:7rem; }
 .release-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(11rem,100%),1fr));gap:.75rem}
 .release-card{display:grid;align-content:start;gap:.4rem;border:2px solid #193f42;background:#fff1da;color:#193f42;padding:.7rem}
 .release-card img,.release-cover{width:100%;max-width:19rem;aspect-ratio:1;object-fit:cover}.release-card img{max-width:12rem}
+
+.site-header [hidden],.portal [hidden] {display:none!important}
+.release-source-actions {display:grid;gap:.8rem;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}
+.release-source-actions>label,.release-source-actions>details {background:#f4dff2;padding:.65rem;border:1px solid #a977ac;border-radius:.25rem;overflow-wrap:anywhere}
+.release-source-actions summary {cursor:pointer;min-height:36px}
+#existing {max-height:16rem;overflow:auto}
+#existing label {display:flex;align-items:center;padding:.3rem 0}
+#existing input {width:auto;flex:none}
+#release-form fieldset {min-width:0}
+@media (min-width:701px){
+ .create-menu>summary {width:auto;border-radius:10px;padding-inline:.65rem}
+ .create-menu>summary::before,.create-menu>summary::after {display:none}
+ .create-menu>summary span {display:inline;font:600 .87rem Arial,sans-serif}
+}
+@media (max-width:700px) {
+ .site-header>.site-nav {display:flex;flex-wrap:wrap;justify-content:flex-start}
+ .site-header>.site-nav>a {flex:0 0 auto;padding-inline:.35rem}
+ .release-source-actions {grid-template-columns:1fr}
+}
+
+.create-menu>summary span {display:none}
+@media(min-width:701px){.create-menu>summary span {display:inline}}
+
+.welcome-letter {
+    box-sizing:border-box;
+    width:min(38rem,calc(100% - 1.5rem));
+    max-height:calc(100dvh - 1.5rem);
+    margin:auto;
+    padding:clamp(1rem,4vw,2rem);
+    color:#3b2940;
+    background:repeating-linear-gradient(0deg,transparent 0 3px,#8e785508 3px 4px),#fff4db;
+    border:5px double #9f7895;
+    box-shadow:0 8px 36px #170e22a3;
+    font:1.02rem/1.55 Georgia,serif;
+    overflow:auto;
+}
+.welcome-letter[open] {animation:welcome-letter-open .32s ease-out both}
+.welcome-letter::backdrop {background:#1c152477}
+.welcome-letter h1 {margin:.25rem 2.5rem .7rem 0;font:italic bold clamp(1.6rem,5vw,2.25rem)/1.15 Georgia,serif;color:#513755}
+.welcome-letter p {margin:.65em 0}
+.welcome-letter-signature {color:#674863}
+.welcome-letter a {color:#553767;text-underline-offset:.18em}
+.welcome-letter-close {position:absolute;top:.35rem;right:.35rem}
+.welcome-letter-preference,.welcome-letter-actions {display:flex;align-items:center;gap:.55rem;flex-wrap:wrap;margin-top:.7rem}
+.welcome-letter-preference {min-height:44px;font-size:.92rem}
+.welcome-letter button,.welcome-letter-actions a {box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:.3rem .7rem;border:1px solid #9f7895;border-radius:.3rem;background:#eddaee;color:#422c49;font:inherit;cursor:pointer}
+.welcome-letter-actions a {background:#f6e8c7;text-decoration:none}
+.welcome-letter :focus-visible {outline:2px solid #653e72;outline-offset:2px}
+@keyframes welcome-letter-open {from {opacity:0;transform:translateY(.6rem) scale(.985)} to {opacity:1;transform:none}}
+.motion-off .welcome-letter[open] {animation:none}
+@media(prefers-reduced-motion:reduce){.welcome-letter[open] {animation:none}}

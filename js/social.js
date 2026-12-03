@@ -75,7 +75,7 @@ const MC = (() => {
         }
     }
     window.addEventListener("recordplayback",()=>syncPlayback());
-    function recording(row, detailed=false, inRelease=false) {
+    function recording(row, detailed=false, inRelease=false, startTime=0) {
         const el=node("article",null,"record-row music-row");
         const text=node("div",null,"record-text");
         const title=link(row.title,track(row.id)); title.className="record-name";
@@ -90,7 +90,8 @@ const MC = (() => {
         const controls=node("div",null,"row-actions"),status=feedback(),song=media(row);
         const play=button("",()=>{
             const player=window.multiCataPlayer;
-            if(player.toggleRecording)player.toggleRecording(song);
+            if(startTime){player.openPlayer(true,{...song,startTime});startTime=0;}
+            else if(player.toggleRecording)player.toggleRecording(song);
             else player.openPlayer(true,song);
         });
         play.dataset.recordSrc=song.src;play.dataset.recordTitle=row.title;

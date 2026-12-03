@@ -15,25 +15,21 @@ const {database,ids}=require('../next/local-db.cjs'),{server,openVisitor}=requir
  await go('index');await p.locator('.record-row').first().waitFor();
  rec('home '+width,await p.evaluate(()=>({headerMarks:[...document.querySelectorAll('.station>header')].map(n=>getComputedStyle(n,'::before').content),links:[...document.querySelectorAll('.station>header a')].map(a=>({name:a.textContent,height:a.offsetHeight})),overflow:document.documentElement.scrollWidth-innerWidth})));
  rec('interaction order '+width,await p.locator('.portal-grid .station').evaluateAll(stations=>({dom:stations.map(s=>s.id),visual:stations.slice().sort((a,b)=>a.offsetTop-b.offsetTop).map(s=>s.id)})));
- const art=p.locator('.art-link[target="_blank"]');rec('art behavior '+width,{text:await art.innerText(),target:await art.getAttribute('target')});
  await snap('home');
- await p.locator('.contents a[href="#directory"]').click();await p.locator('.art-link').first().scrollIntoViewIfNeeded();
- await p.locator('.art-link').first().click();await p.getByRole('button',{name:'Nart',exact:true}).click();
+ await p.locator('.home-shortcuts a[href="characters.html"]').click();
+ await p.getByRole('button',{name:'Nart',exact:true}).click();
  await p.locator('#character-info h2').filter({hasText:'Nart'}).waitFor();
- await p.getByRole('button',{name:'Amanda',exact:true}).click();await p.locator('#character-info h2').filter({hasText:'Amanda'}).waitFor();
- await p.locator('.member-menu summary').click();rec('menu '+width,await p.locator('.member-menu').innerText());
- await p.keyboard.press('Escape');await p.locator('[data-back-button]').click();await p.locator('#directory').waitFor();
- for(const [label,file] of [['Private messages','inbox'],['Community chat','chat']]){
- await p.locator('#chats footer').getByRole('link',{name:label}).click();await p.waitForURL('**/'+file+'.html');await p.goBack();await p.locator('#chats footer').waitFor();
- }
- if(stage==='after'){
-   const artPage=p.waitForEvent('popup');await p.locator('.art-link[target="_blank"]').click();
-   const artTab=await artPage;await artTab.waitForLoadState();assert(await artTab.locator('img').evaluate(i=>i.naturalWidth>0));await artTab.close();
-   await p.locator('.member-menu summary').click();await p.locator('.member-menu').getByRole('link',{name:'Characters',exact:true}).click();
-   await p.getByRole('button',{name:'Nart',exact:true}).click();await p.locator('#character-info h2').filter({hasText:'Nart'}).waitFor();
-   await p.locator('.member-menu summary').click();await p.locator('.member-menu').getByRole('link',{name:'All Music',exact:true}).click();
-   await p.locator('.record-row').first().waitFor();
- }
+ await p.getByRole('button',{name:'Amanda',exact:true}).click();
+ await p.locator('#character-info h2').filter({hasText:'Amanda'}).waitFor();
+ const art=p.getByRole('link',{name:/View the full-size CatsSaga artwork/});
+ const popup=p.waitForEvent('popup');await art.click();
+ const artTab=await popup;await artTab.waitForLoadState();
+ assert(await artTab.locator('img').evaluate(img=>img.naturalWidth>0));await artTab.close();
+ await p.locator('[data-back-button]').click();
+ await p.locator('.site-nav a[href$="inbox.html"]').click();
+ await p.waitForURL('**/inbox.html');await p.goBack();
+ await p.locator('.home-shortcuts a[href="chat.html"]').click();
+ await p.waitForURL('**/chat.html');await p.goBack();
  await go('posts');await p.locator('#post-filter').selectOption('following');await p.locator('.no-posts').waitFor();rec('following filter '+width,await p.locator('.no-posts').innerText());
  if(stage==='after'){
    await p.getByRole('button',{name:'Show all posts'}).click();await p.waitForFunction(()=>document.querySelector('#post-filter')?.value==='all' && !!document.querySelector('.post'));
@@ -41,7 +37,7 @@ const {database,ids}=require('../next/local-db.cjs'),{server,openVisitor}=requir
  await go('favorites');await p.getByText(/No favorites yet/).waitFor();
  const shuffle=p.getByRole('button',{name:'Shuffle favorites'});rec('empty favorites '+width,{enabled:await shuffle.isEnabled(),link:await p.locator('.catalogue-tools a').getAttribute('href')});
  if(await shuffle.isEnabled())await shuffle.click();await snap('favorites');
- await go('index');await p.getByRole('link',{name:'All Music',exact:true}).click();await p.locator('.record-row').first().waitFor();
+ await go('index');await p.locator('#music').getByRole('link',{name:'All Music',exact:true}).click();await p.locator('.record-row').first().waitFor();
  await p.locator('.record-credit a').first().click();await p.locator('.profile-page').waitFor();await p.goBack();await p.locator('.record-row').first().waitFor();
  await p.getByRole('button',{name:'Play GrassCats Pop',exact:true}).click();await p.waitForFunction(()=>document.querySelector('audio')?.currentTime>.1);
  await p.locator('.player-panel summary').click();rec('empty queue '+width,await p.locator('.player-panel details').innerText());
@@ -49,7 +45,7 @@ const {database,ids}=require('../next/local-db.cjs'),{server,openVisitor}=requir
  rec('dial '+width,{visibleHelp:await p.locator('.slow-control').innerText(),tooltip:await dial.getAttribute('title')});
  await snap('player');await p.keyboard.press('Escape');
  await p.locator('.record-row').first().getByRole('button',{name:/^Queue /}).click();
- const articleLink=p.locator('.site-nav a').filter({hasText:'Articles'});await articleLink.click();
+ const articleLink=p.getByRole('link',{name:'Articles',exact:true});await articleLink.click();
  const frame=p.frameLocator('.player-page');await frame.getByRole('heading',{name:'All Articles',exact:true}).waitFor();await frame.getByText('Write your articles here!').waitFor();
  await frame.locator('.site-nav a').filter({hasText:'Posts'}).click();await frame.getByRole('heading',{name:'All Posts'}).waitFor();
  await p.goBack();await frame.getByRole('heading',{name:'All Articles'}).waitFor();await p.goForward();await frame.getByRole('heading',{name:'All Posts'}).waitFor();

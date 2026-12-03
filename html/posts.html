@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-62yyXP9PV7rbRmegsnvF/ZzeBzIH6/C4JZZ05j/r+go='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-5ZRVmY+Uot7IQrefrcgUOTQYKikKuGB6AA+LXblYRTI='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -199,6 +199,7 @@
         <h1>All Posts</h1><label id="feed-sort" hidden>Show <select id="post-filter"><option value="all">All posts</option><option value="following">Following</option></select></label>
 
 
+        <p id="guest-post-guide" hidden></p>
         <div class="composer" hidden>
 
             <label for="postContent">Write a post</label>
@@ -212,6 +213,7 @@
 
             <label>Image <input id="postImage" type="file" accept="image/jpeg,image/png"></label>
             <label>Music <select id="postTrack"><option value="">None</option><option value="grasscats-pop">GrassCats Pop &middot; LLiosette</option></select></label>
+            <label><input id="post-public" type="checkbox"> Let visitors read this post without signing in. Images and replies stay members-only.</label>
             <label>Post drafts <select id="post-drafts"><option value="">Choose draft</option></select></label><button type="button" id="draft-save">Save draft</button><button type="button" id="draft-delete">Delete draft</button>
             <button id="postButton">
                 Post
@@ -309,17 +311,18 @@
     // ==========================================
 
     let draftId=null;
+    const publicPost=document.querySelector("#post-public");
     async function drafts(){
         const picker=document.querySelector("#post-drafts");
         const {data,error}=await supabaseClient.from("creator_drafts").select("id,content").eq("kind","post").order("updated_at",{ascending:false});
         if(error)return;
         picker.replaceChildren(new Option("Choose draft",""));for(const d of data)picker.add(new Option(d.content.text.slice(0,55)||"Post draft",d.id));picker.value=draftId||"";
-        picker.onchange=async()=>{draftId=picker.value||null;const d=data.find(x=>x.id===draftId);postContent.value=d?.content.text||"";document.querySelector("#postTrack").value=d?.content.track||"";const image=document.querySelector("#postImage");image.value="";
+        picker.onchange=async()=>{draftId=picker.value||null;const d=data.find(x=>x.id===draftId);postContent.value=d?.content.text||"";publicPost.checked=d?.content.publicly_visible===true;document.querySelector("#postTrack").value=d?.content.track||"";const image=document.querySelector("#postImage");image.value="";
             const selected=draftId,viewer=await MC.viewer();if(viewer&&d){const stored=await draftFiles(viewer.id,d.id,"get");if(stored?.image&&draftId===selected){const dt=new DataTransfer();dt.items.add(stored.image);image.files=dt.files;}}
         };
     }
     document.querySelector("#draft-save").onclick=async()=>{
-        const content={text:postContent.value,track:document.querySelector("#postTrack").value};
+        const content={text:postContent.value,publicly_visible:publicPost.checked,track:document.querySelector("#postTrack").value};
         const id=draftId||crypto.randomUUID();const viewer=await MC.viewer();if(!viewer)return;
         try{await draftFiles(viewer.id,id,"put",{image:document.querySelector("#postImage").files[0]});}catch{message.textContent="Could not save the attachment on this device.";return;}
         const t=supabaseClient.from("creator_drafts");
@@ -329,7 +332,7 @@
     document.querySelector("#draft-delete").onclick=async()=>{
         if(!draftId||!await communityDialog("Delete this post draft?","Delete draft"))return;
         const {error}=await supabaseClient.from("creator_drafts").delete().eq("id",draftId);if(error){message.textContent="Could not delete draft.";return;}
-        const viewer=await MC.viewer();if(viewer)await draftFiles(viewer.id,draftId,"delete");draftId=null;postContent.value="";document.querySelector("#postImage").value="";await drafts();
+        const viewer=await MC.viewer();if(viewer)await draftFiles(viewer.id,draftId,"delete");draftId=null;postContent.value="";publicPost.checked=false;document.querySelector("#postImage").value="";await drafts();
     };
     supabaseClient.auth.getUser().then(({data})=>{if(data.user)drafts();});
     const composeMode = new URLSearchParams(location.search).get("compose");
@@ -339,20 +342,18 @@
         const {data: {user: viewer}} = await supabaseClient.auth.getUser();
         document.getElementById("feed-sort").hidden = !viewer || new URLSearchParams(location.search).has("post");
         document.querySelector(".composer").hidden = !viewer;
-        if (!viewer) {
-            const link = document.createElement("a");
-            link.href = "account.html?next=" + (focusComposer ? composeMode : "posts");
-            link.textContent = focusComposer ? "Sign in to post" : "Sign in to view posts.";
-            postsContainer.replaceChildren(link);
-            return;
-        }
-        if (focusComposer) {
+        const guide=document.querySelector("#guest-post-guide");
+        guide.hidden=Boolean(viewer);
+        if(!viewer)guide.replaceChildren("Browse posts shared publicly. ",MC.link(focusComposer?"Sign in to post":"Sign in to see member posts and reply","account.html?next="+(focusComposer?composeMode:"posts")));
+        if (viewer&&focusComposer) {
             focusComposer = false;
             document.getElementById(composeMode === "image" ? "postImage" : "postContent").focus();
         }
         const choice = document.getElementById("post-filter").value;
         const selected = new URLSearchParams(location.search).get("post");
-        let query = supabaseClient.from("posts").select("*").order("created_at",{ascending:false});
+        const publicFields="id,user_id,content,created_at,track,track_id,publicly_visible";
+        let query = supabaseClient.from("posts").select(viewer?"*":publicFields).order("created_at",{ascending:false});
+        if(!viewer)query=query.eq("publicly_visible",true).limit(30);
         if (selected) query=query.eq("id",selected);
         else if (choice==="following") {
             query=supabaseClient.rpc("followed_posts");
@@ -377,7 +378,7 @@
             empty.className = "no-posts";
             empty.textContent = selected ? "This post is unavailable." :
                 choice === "following" ? "No posts from people you follow yet." :
-                "No posts yet. Be the first to share something.";
+                viewer ? "No posts yet. Be the first to share something." : "No public posts yet. Explore music or articles while you’re here.";
             if (selected) {
                 const all = document.createElement("a");
                 all.href = "posts.html";
@@ -642,7 +643,7 @@
 
             postElement.id="post-"+post.id;
             renderPostMedia(postElement, post);
-            postElement.append(MC.discussion("post",post.id,viewer,post.user_id));
+            if(viewer)postElement.append(MC.discussion("post",post.id,viewer,post.user_id));
             postActions(postElement, post, viewer, loadPosts);
             postsContainer.appendChild(
                 postElement
@@ -697,7 +698,7 @@
         message.textContent = "Posting...";
 
         try {
-        const extras = {};
+        const extras = {publicly_visible:publicPost.checked};
         const submittedImage=image.files[0], submittedTrack=track.value;
         if (track.value === "grasscats-pop") extras.track = track.value;
         else if (track.value) extras.track_id = track.value;

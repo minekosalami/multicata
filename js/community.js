@@ -74,8 +74,13 @@ function renderPostMedia(container, post) {
 }
 
 function postActions(container, post, user, refresh) {
-    if(user)container.append(MC.report("post",post.id));
-    if (post.user_id !== user?.id) return;
+    const actions=[];
+    if(user)actions.push(MC.report("post",post.id));
+    if (post.user_id !== user?.id) {
+        if(post.publicly_visible)actions.push(MC.copyLink("Copy post link","posts.html?post="+post.id));
+        if(actions.length)container.append(MC.moreActions(...actions));
+        return;
+    }
     container.append(MC.button(post.pinned?"Unpin post":"Pin to profile",async e=>{
         const b=e.currentTarget;b.disabled=true;
         try{await MC.rpc("pin_post",{target:post.id,pinned_state:!post.pinned});await refresh();}
@@ -112,5 +117,18 @@ function postActions(container, post, user, refresh) {
         modify(content);
     };
     remove.onclick = async () => { if (await communityDialog("Delete this post?","Delete")) modify(null); };
-    container.append(edit, remove, status);
+    const visibility=MC.button(post.publicly_visible?"Make members-only":"Share with visitors",async event=>{
+        const control=event.currentTarget;
+        const makePublic=!post.publicly_visible;
+        if(makePublic&&!await communityDialog("Anyone can read this post and open its music link. Images and replies stay members-only.","Share publicly"))return;
+        if(control)control.disabled=true;
+        try{
+            const {error}=await supabaseClient.from("posts").update({publicly_visible:makePublic}).eq("id",post.id).eq("user_id",user.id).select("id").single();
+            if(error)throw error;
+            await refresh();
+        }catch(error){status.textContent=communityError(error,"Could not change who can see this post.");}
+        finally{if(control)control.disabled=false;}
+    });
+    const share=MC.copyLink("Copy post link","posts.html?post="+post.id);
+    container.append(MC.moreActions(edit,visibility,share,...actions,remove),status);
 }

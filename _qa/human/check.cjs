@@ -179,16 +179,18 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await p.emulateMedia({reducedMotion:'no-preference'});await p.locator('.member-menu summary').click();await p.getByRole('button',{name:'Reduce effects',exact:true}).click();
  assert.equal(await p.locator('.drift-lane').evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
  await p.keyboard.press('Escape');checks.push({pixels:evidence});
- await p.getByRole('button',{name:'Play GrassCats Pop',exact:true}).click();await p.locator('.slow-dial').press('Home');await p.getByRole('button',{name:'Close player controls'}).click();
+ await p.locator('.player-toggle').click();await p.locator('.player-panel audio').evaluate(audio=>audio.play());
+ await p.locator('.slow-dial').press('Home');await p.getByRole('button',{name:'Close player controls'}).click();
  await p.evaluate(async()=>{
     const sound=new AudioContext(),meter=sound.createAnalyser();
     sound.createMediaElementSource(document.querySelector('audio')).connect(meter).connect(sound.destination);
     await sound.resume();window.signal=()=>{const data=new Uint8Array(meter.fftSize);meter.getByteTimeDomainData(data);return data.some(sample=>Math.abs(sample-128)>2);};
  });
  await p.waitForFunction(()=>window.signal());
+ await p.locator(".record-row .music-more summary").first().click();
  await p.locator('.record-row').first().getByRole('button',{name:/^Queue /}).click();
  await p.evaluate(()=>{const a=document.querySelector('audio');window.savedAudio=a;window.mediaStart=a.currentTime;window.events=[];for(const type of ['emptied','loadstart','seeking','pause'])a.addEventListener(type,()=>window.events.push(type));});
- await p.locator('.art-link[href="characters.html"]').click();const frame=p.frameLocator('.player-page');await frame.getByRole('button',{name:'Nart',exact:true}).waitFor();
+ await p.locator('.home-shortcuts a[href="characters.html"]').click();const frame=p.frameLocator('.player-page');await frame.getByRole('button',{name:'Nart',exact:true}).waitFor();
  await frame.locator('[data-back-button]').click();await frame.locator('.drift-lane').waitFor();await p.goForward();await frame.getByRole('button',{name:'Nart',exact:true}).waitFor();
  await p.goBack();await frame.locator('.drift-lane').waitFor();await frame.locator('.player-toggle').click();await p.locator('.player-panel summary').filter({hasText:'Queue · 1'}).waitFor();
  await p.waitForFunction(()=>window.signal());

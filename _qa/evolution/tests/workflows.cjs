@@ -33,7 +33,7 @@ if(name==='characters'){await page.getByRole('button',{name:'Amanda'}).click();a
 await page.goto(base+'lliosette.html');await page.getByText('Play GrassCats Pop',{exact:true}).click();
 await page.waitForFunction(()=>document.querySelector('audio')?.currentTime>0.1);
 const frame=page.frameLocator('.player-page');
-await page.getByRole('link',{name:'Posts',exact:true}).click();await frame.getByText('Sign in to view posts.').waitFor();
+await page.getByRole('link',{name:'Posts',exact:true}).click();await frame.getByText('Sign in to see member posts and reply').waitFor();
 const t=await page.locator('audio').evaluate(a=>a.currentTime);await page.waitForFunction(t=>document.querySelector('audio').currentTime>t+0.15,t);
 await frame.getByRole('button',{name:/Player/}).click();await page.getByText('Close player controls').click();await frame.getByRole('button',{name:/Player/}).click();assert(await page.locator('audio').isVisible());
 await page.goBack();await frame.getByText('Play GrassCats Pop',{exact:true}).waitFor();assert.deepEqual(errors,[]);await page.close();
@@ -52,9 +52,9 @@ await page.locator('[name=files]').setInputFiles(path.join(root,'audio/GrassCats
 await page.getByRole('heading',{name:'Test release',exact:true}).waitFor();await page.goto(base+'account.html');await page.locator('#viewProfileButton').click();await page.getByText('Test biography').waitFor();
 await page.getByRole('link',{name:'Test release'}).click();await page.getByRole('link',{name:'Test recording'}).click();await page.getByText('Test credits').waitFor();await page.getByRole('link',{name:'Share in a post'}).click();await page.waitForFunction(()=>document.querySelector('#postTrack')?.selectedOptions[0]?.textContent==='Test recording');
 await page.locator('#postContent').fill('Test update');await page.locator('#postImage').setInputFiles(path.join(root,'images/amanda.jpg'));await page.locator('#postButton').click();await page.locator('.post-content').getByText('Test update').waitFor();await page.locator('.attached-image').waitFor();
-await page.getByRole('button',{name:'Edit',exact:true}).click();await fillDialog(page,'Edited update');await page.locator('.post-content').getByText('Edited update').waitFor();
+await page.locator('.post .music-more summary').click();await page.getByRole('button',{name:'Edit',exact:true}).click();await fillDialog(page,'Edited update');await page.locator('.post-content').getByText('Edited update').waitFor();
 await page.locator('.post a').filter({hasText:'Test recording'}).click();await page.getByRole('button',{name:'Play Test recording'}).waitFor();await page.locator('.post-content').getByText('Edited update').waitFor();
-await page.getByRole('button',{name:'Delete',exact:true}).click();await fillDialog(page);await page.waitForFunction(()=>JSON.parse(localStorage.posts).length===0);
+await page.locator('.post .music-more summary').click();await page.getByRole('button',{name:'Delete',exact:true}).click();await fillDialog(page);await page.waitForFunction(()=>JSON.parse(localStorage.posts).length===0);
 await page.goto(base+'account.html');await page.locator('#logOutButton').click();await fillDialog(page);await page.locator('#logInButton').waitFor();assert.deepEqual(err,[]);await page.close();console.log('Passed signed-in browser flows with fixture auth, storage, and rows');
 
 

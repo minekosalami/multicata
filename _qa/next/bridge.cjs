@@ -26,7 +26,7 @@ module.exports=db=>async(_source,user,req)=>{
     const args=names.map((n,i)=>ident(n)+' => $'+(i+1)).join(',');
     const result=(await tx.query('select * from public.'+ident(req.name)+'('+args+')',Object.values(req.args).map(v=>v && typeof v==='object' && (!Array.isArray(v)||req.name==='publish_release')?JSON.stringify(v):v))).rows;
     if(['release_songs','browse_music_cards'].includes(req.name))return result.map(row=>row[req.name]);
-    return ['automod_queue','automod_review','publish_release','review_cases','erasure_finish','can_message' ,'leave_comment','music_reaction','change_follow','remove_comment','mark_notices','radio_state','radio_preview','radio_can_edit','radio_manage','radio_vote','send_support','support_inbox','support_moderator','resolve_support'].includes(req.name)?result[0]?.[req.name]:result;
+    return ['unread_message_count','automod_queue','automod_review','publish_release','review_cases','erasure_finish','can_message' ,'leave_comment','music_reaction','change_follow','remove_comment','mark_notices','radio_state','radio_preview','radio_can_edit','radio_manage','radio_vote','send_support','support_inbox','support_moderator','resolve_support'].includes(req.name)?result[0]?.[req.name]:result;
    }
    const table=ident(req.table),values=[];
    const param=v=>{values.push(v);return '$'+values.length;};

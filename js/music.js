@@ -1,5 +1,16 @@
 async function loadDiscography(area, profile) {
     const {node,link,button,artwork,rpc,recording}=MC;
+    const featured=await supabaseClient.from("featured_tracks").select("track").eq("creator",profile.user_id).maybeSingle();
+    if(featured.data?.track){
+        try{
+            const [track]=await rpc("music_page",{wanted:featured.data.track});
+            if(track){
+                const spotlight=node("section",null,"discography");
+                spotlight.append(node("h2","Featured track"),recording(track));
+                area.append(spotlight);
+            }
+        }catch{/* The rest of the discography is still available. */}
+    }
     const section=node("section",null,"discography");
     const albums=node("div",null,"album-grid"), singles=node("div",null,"record-list");
     const albumHeading=node("h3","Albums and EPs"), singleHeading=node("h3","Singles");
@@ -84,16 +95,21 @@ async function validateAudioContainer(blob) {
     }
 }
 
-async function recordingUpload(file) {
+function recordingFileType(file) {
     const extension = /\.([a-z0-9]+)$/i.exec(file?.name || "")?.[1].toLowerCase();
     const mimeTypes = {mp3:"audio/mpeg", wav:"audio/wav", flac:"audio/flac", m4a:"audio/mp4",
         ogg:"audio/ogg", oga:"audio/ogg", opus:"audio/ogg"};
     if (!Object.hasOwn(mimeTypes, extension)) throw new Error("Choose an MP3, WAV, FLAC, M4A, or Ogg audio file.");
     if (file.size > 50 * 1024 * 1024) throw new Error("Choose a song that is 50 MB or smaller.");
 
+    if (!file.size) throw new Error("This audio file is empty.");
+    return {extension,mime:mimeTypes[extension]};
+}
+
+async function recordingUpload(file) {
+    const {extension,mime}=recordingFileType(file);
     const bytes = new Uint8Array(await file.slice(0, 300).arrayBuffer());
     const header = String.fromCharCode(...bytes);
-    const mime = mimeTypes[extension];
     let matches;
     switch (mime) {
         case "audio/mpeg":

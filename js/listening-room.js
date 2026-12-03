@@ -14,14 +14,32 @@
             const [row]=await rpc("music_page",{wanted:id});
             if(!row)throw Error("Recording unavailable.");
             document.title=row.title+" · Multi-Cata";
-            root.append(node("h1",row.title),recording(row,true));
+            const time=params.get("t"),point=/^[1-9]\d{0,5}$/.test(time||"")?Number(time):0;
+            root.append(node("h1",row.title),recording(row,true,false,point));
+            if(point)root.append(node("p","Play to start at "+Math.floor(point/60)+":"+String(point%60).padStart(2,"0")+"."));
             const {data:details}=await supabaseClient.from("tracks").select("release_id,genre,description").eq("id",id).maybeSingle();
             if(details?.release_id)root.append(link("View release","release.html?id="+details.release_id));
             if(details?.description)root.append(node("p",details.description));
             if(details?.genre)root.append(node("p",details.genre));
             const secondary=[];
             if(user)secondary.push(MC.report("music",id));
-            if(user && row.user_id===user.id)secondary.push(link("Edit song",details?.release_id?"release-editor.html?edit="+details.release_id:"release-editor.html?song="+id));
+            if(user && row.user_id===user.id){
+                secondary.push(link("Edit song",details?.release_id?"release-editor.html?edit="+details.release_id:"release-editor.html?song="+id));
+                const featured=await supabaseClient.from("featured_tracks").select("track").eq("creator",user.id).maybeSingle();
+                if(!featured.error && id!==MC.bundled){
+                    let pinned=featured.data?.track===id;
+                    const feature=button(pinned?"Remove featured track":"Feature on my profile",async()=>{
+                        feature.disabled=true;
+                        try{
+                            await rpc("feature_profile_track",{target:pinned?null:id});
+                            pinned=!pinned;feature.textContent=pinned?"Remove featured track":"Feature on my profile";
+                            status.textContent=pinned?"Featured on your profile.":"Featured track removed.";
+                        }catch{status.textContent="Could not update your featured track.";}
+                        finally{feature.disabled=false;}
+                    });
+                    secondary.push(feature);
+                }
+            }
             if(row.credits)root.append(node("p",row.credits,"track-credits"));
             if(row.release_name)root.append(link("Read release liner notes","articles.html?release="+id));
             secondary.push(link("Read liner notes","articles.html?q="+encodeURIComponent("[track:"+id+"]")),link("Write liner notes","writing.html?track="+id));
@@ -57,7 +75,7 @@
             }
             return;
         }
-        const fav=page==="favorites", pageSize=page==="home"?10:8;
+        const fav=page==="favorites", pageSize=page==="home"?3:8;
         let mode=fav?"favorites":"recent",offset=0,generation=0;
         const bar=node("div",null,"catalogue-tools");
         const more=button("Load more music",()=>load(false));
@@ -75,7 +93,7 @@
             if(!window.multiCataPlayer?.navigate(destination.href))location.assign(destination.href);
         }
         let shuffle, shuffling=false;
-        if(!fav){
+        if(!fav && page!=="home"){
             for(const [key,label] of [["recent","Recent Music"],["liked","Most Liked Music"],...(user?[["following","Following"]]:[])])sort.add(new Option(label,key));
             if(catalog){
                 if([...sort.options].some(o=>o.value===params.get("sort")))mode=params.get("sort");
@@ -91,7 +109,7 @@
             }
             sort.onchange=()=>{if(catalog)browse(searchText,sort.value);else{mode=sort.value;load(true);}};
             bar.append(sort,link("Favorite Music","favorites.html"));
-        }else{
+        }else if(fav){
             if(!user){root.append(link("Sign in to view Favorite Music","account.html"));return;}
             shuffle=button("Shuffle favorites",async()=>{
                 shuffling=true;shuffle.disabled=true;
@@ -105,9 +123,10 @@
             });
             shuffle.disabled=true;bar.append(shuffle,link("All Music","music.html"));
         }
-        root.append(bar);
+        if(page!=="home")root.append(bar);
         if(catalog && mode==="recent" && !searchText)root.append(node("h2","Recently Released"));
-        root.append(list,more);
+        root.append(list);
+        if(page!=="home")root.append(more);
         async function load(reset){
             const turn=++generation;
             if(reset){offset=0;list.replaceChildren();if(shuffle)shuffle.disabled=true;}
@@ -123,7 +142,10 @@
                 for(const row of rows.slice(0,pageSize)){
                     if(row.kind==="Release"){list.append(releaseCard(row));continue;}
                     const item=recording(row);
-                    if(page==="home" && user)item.append(reactBar(row,user));
+                    if(page==="home"){
+                        const controls=item.querySelector(".row-actions");
+                        controls.append(MC.moreActions(controls.lastElementChild,MC.copyLink("Share song",MC.track(row.id))));
+                    }
                     if(fav){
                         const remove=button("Remove favorite",async()=>{
                             remove.disabled=true;

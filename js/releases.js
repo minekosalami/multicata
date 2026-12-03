@@ -9,12 +9,58 @@ function releaseCard(row){
  if(search){
     const out=document.querySelector("#results"),more=document.querySelector("#more"),status=document.querySelector("main [role=status]");
     let turn=0,timer,offset=0;
+    const fields=search.elements;
+    const filters=["q","section","genre","type"];
+    const defaults={q:"",section:"All",genre:"",type:""};
+    function restore(){
+        const params=new URLSearchParams(location.search);
+        for(const key of filters){
+            const value=params.get(key)??defaults[key],field=fields[key];
+            field.value=(field.options&&!Array.from(field.options).some(option=>option.value===value))?defaults[key]:value;
+        }
+    }
+    function save(){
+        const url=new URL(location.href);
+        for(const key of filters){
+            const value=fields[key].disabled?"":fields[key].value.trim();
+            if(value&&value!==defaults[key])url.searchParams.set(key,value);
+            else url.searchParams.delete(key);
+        }
+        if(url.href!==location.href){
+            history.replaceState(history.state,"",url);
+            if(window.frameElement?.classList.contains("player-page"))
+                window.parent.history.replaceState(window.parent.history.state,"",url);
+        }
+    }
+    restore();
     async function load(reset){const token=++turn;if(reset){offset=0;out.replaceChildren();}more.disabled=true;
-      const f=search.elements,musical=["All","Music"].includes(f.section.value);f.genre.disabled=f.type.disabled=!musical;try{const rows=await MC.rpc("discover",{query_text:f.q.value.trim(),section:f.section.value,category:musical?f.genre.value:"",format:musical?f.type.value:"",start_at:offset,take:17});
+      const f=search.elements,musical=["All","Music"].includes(f.section.value);f.genre.disabled=f.type.disabled=!musical;if(reset)save();try{const rows=await MC.rpc("discover",{query_text:f.q.value.trim(),section:f.section.value,category:musical?f.genre.value:"",format:musical?f.type.value:"",start_at:offset,take:17});
         if(token!==turn)return;out.append(...rows.slice(0,16).map(releaseCard));offset+=Math.min(16,rows.length);more.hidden=rows.length<=16;status.textContent=offset?"":"No matches.";
       }catch{if(token===turn)status.textContent="Search unavailable. Try again.";}finally{if(token===turn)more.disabled=false;}}
     function change(){turn++;clearTimeout(timer);timer=setTimeout(()=>load(true),250);}
     search.oninput=change;search.onsubmit=e=>{e.preventDefault();clearTimeout(timer);load(true);};more.onclick=()=>load(false);await load(true);return;
+ }
+ const listing=document.querySelector("[data-discovery]");
+ if(listing){
+    const following=listing.dataset.discovery==="following";
+    const status=listing.querySelector("[role=status]"),out=listing.querySelector("[data-results]");
+    const more=listing.querySelector("button");
+    if(following&&!await MC.viewer()){
+        status.replaceChildren(MC.link("Sign in to view Following","account.html?next=following"));return;
+    }
+    let offset=0;
+    async function load(){
+        more.disabled=true;
+        try{
+            const rows=await MC.rpc(following?"following_activity":"creator_directory",{start_at:offset,take:17});
+            const entries=following?rows:rows.map(creator=>({kind:"User",id:creator.user_id,title:"@"+creator.username}));
+            out.append(...entries.slice(0,16).map(releaseCard));
+            offset+=Math.min(16,entries.length);more.hidden=entries.length<=16;
+            status.textContent=offset?"":following?"Follow a creator to see their new music, articles, and posts here.":"No creators yet.";
+        }catch{status.textContent="Could not load this page. Try again.";more.hidden=false;}
+        finally{more.disabled=false;}
+    }
+    more.onclick=load;await load();return;
  }
  if(!root)return;
  const id=new URLSearchParams(location.search).get("id");

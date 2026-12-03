@@ -54,15 +54,17 @@ document.addEventListener("click", function (event) {
 
 
 const nav = document.querySelector(".site-nav");
+if(nav && /\/(?:index|music|track|release|articles|article|posts|profile|creators|characters|search|radio|lliosette|dorianhallow)\.html$/.test(location.pathname)){
+    const script=document.currentScript;
+    import(new URL("welcome-letter.js",script.src).href).then(({showWelcomeLetter})=>{
+        const auth=typeof supabaseClient==="undefined"?null:supabaseClient.auth;
+        return showWelcomeLetter(auth);
+    }).catch(()=>{});
+}
 if (!nav) {
     try {document.documentElement.classList.toggle("motion-off",localStorage.getItem("multicata-motion")==="off");} catch {}
 }
 if (nav) {
-    const radioLink=document.createElement("a");
-    radioLink.href=new URL("../html/radio.html",document.currentScript.src).href;
-    radioLink.textContent="Radio";
-    if(location.pathname===new URL(radioLink.href).pathname)radioLink.setAttribute("aria-current","page");
-    nav.querySelector("a").after(radioLink);
     const brand = document.querySelector(".site-header .site-brand");
     if (brand) {
         const group = document.createElement("div");
@@ -72,6 +74,7 @@ if (nav) {
         const trigger = document.createElement("summary");
         trigger.setAttribute("aria-label", "Create");
         trigger.title = "Create";
+        const label=document.createElement("span");label.textContent="Create";trigger.append(label);
         const choices = document.createElement("div");
         choices.className = "create-choices";
         for (const [label, mark, destination] of [
@@ -92,8 +95,10 @@ if (nav) {
         create.append(trigger, choices);
         brand.before(group);
         group.append(brand, create);
+        const introCreate=document.querySelector("[data-open-create]");
+        introCreate?.addEventListener("click",()=>{create.open=true;trigger.focus();});
         document.addEventListener("click", e => {
-            if (!create.contains(e.target) || choices.contains(e.target)) create.open = false;
+            if ((!create.contains(e.target) && !introCreate?.contains(e.target)) || choices.contains(e.target)) create.open = false;
         });
         document.addEventListener("focusin", e => {
             if (!create.contains(e.target)) create.open = false;
@@ -107,23 +112,36 @@ if (nav) {
     const summary = document.createElement("summary");
     summary.textContent = "Menu";
     const panel = document.createElement("div");
-    for (const [name,file] of [["All Music","music"],["Favorite Music","favorites"],["Characters","characters"],["Notifications","notices"],["Private messages","inbox"],["Writing","writing"],["Search","search"],["Contact","support"],["Settings","settings"]]) {
-        const a=document.createElement("a");
-        a.href=new URL("../html/"+file+".html",document.currentScript.src).href;
-        a.textContent=name;panel.append(a);
-        if(file==="notices" && typeof supabaseClient!=="undefined"){
-            async function unread(){
-                try{
-                    const {data:{user}}=await supabaseClient.auth.getUser();
-                    if(!user)return;
-                    const result=await supabaseClient.from("community_notices").select("id",{count:"exact",head:true}).eq("seen",false);
-                    if(result.error || result.count==null)return;
-                    a.textContent=result.count?"Notifications ("+result.count+" unread)":"Notifications";
-                    summary.title=result.count?result.count+" unread notifications":"Menu";
-                }catch{/* The menu remains usable if counts are unavailable. */}
-            }
-            unread();window.addEventListener("noticesread",unread);
+    const route=file=>new URL("../html/"+file+".html",document.currentScript.src).href;
+    const search=document.createElement("a");search.href=route("search");search.textContent="Search";nav.append(search);
+    const messages=document.createElement("a"), notices=document.createElement("a");
+    messages.href=route("inbox");notices.href=route("notices");
+    messages.textContent="Messages";notices.textContent="Notifications";
+    messages.hidden=notices.hidden=true;
+    nav.append(messages,notices);
+    const following=document.createElement("a");following.href=route("following");following.textContent="Following";following.hidden=true;nav.append(following);
+    const onHome=document.body.classList.contains("orbit-home");
+    const destinations=[["All Music","music"],["Favorite Music","favorites"],["My articles & drafts","writing"],["Contact","support"],["Settings","settings"]];
+    if(!onHome)destinations.push(["All Creators","creators"],["Characters","characters"],["Radio","radio"]);
+    for(const [name,file] of destinations){
+        const a=document.createElement("a");a.href=route(file);a.textContent=name;panel.append(a);
+    }
+    if(typeof supabaseClient!=="undefined"){
+        async function unread(){
+            try{
+                const {data:{user}}=await supabaseClient.auth.getUser();
+                messages.hidden=notices.hidden=following.hidden=!user;
+                if(!user)return;
+                const [inbox,result]=await Promise.all([
+                    supabaseClient.rpc("unread_message_count"),
+                    supabaseClient.from("community_notices").select("id",{count:"exact",head:true}).eq("seen",false)
+                ]);
+                const privateCount=Number(inbox.data)||0;
+                messages.textContent=privateCount?"Messages ("+privateCount+")":"Messages";
+                notices.textContent=result.count?"Notifications ("+result.count+")":"Notifications";
+            }catch{/* Account links stay usable if counts are unavailable. */}
         }
+        unread();window.addEventListener("noticesread",unread);window.addEventListener("messagesread",unread);
     }
     const motion=document.createElement("button");
     motion.type="button";
@@ -145,6 +163,7 @@ if (nav) {
     const field=document.createElement("div");field.className="star-field";field.setAttribute("aria-hidden","true");
     const pattern=document.createElement("div");field.append(pattern);document.body.prepend(field);
     menu.append(summary,panel);nav.append(menu);
+    for(const link of nav.querySelectorAll("a"))if(new URL(link.href).pathname===location.pathname)link.setAttribute("aria-current","page");
     function fitMenu(){
         if(menu.open)panel.style.maxHeight=Math.max(0,window.innerHeight-menu.getBoundingClientRect().bottom-8)+"px";
     }
