@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contact · Multi-Cata</title>
+<link rel="stylesheet" href="../css/site.css"><link rel="stylesheet" href="../css/renaissance.css">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script><script src="../js/backend.js"></script>
+<script src="../js/site.js" defer></script><script src="../js/player.js" defer></script>
+
+<script src="../js/support.js" defer></script></head>
+<body class="support-page"><header class="site-header"><a class="site-brand" href="index.html">Multi-Cata</a>
+<nav class="site-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="articles.html">Articles</a><a href="posts.html">Posts</a><a href="chat.html">Chat</a><a href="account.html">Account</a></nav></header>
+<main class="support-layout" data-session-view><section class="station"><h1>Contact</h1>
+<form id="support-form"><label>What do you need help with?<select name="topic" required><option value="">Choose a topic</option><option>General inquiry</option><option value="Appeal a ban">Appeal a ban or posting restriction</option><option>Report a bug</option><option>Report a user or content</option><option>Security concern</option><option>Account assistance</option><option>Copyright complaint</option><option>Privacy or data request</option><option>Other</option></select></label>
+<label>Message<textarea name="body" rows="5" minlength="10" maxlength="3000" required></textarea></label>
+<label>Reply email (optional)<input type="email" name="reply_to" maxlength="254"></label>
+<p>Only @lliosette reviews these messages. Leave out passwords, reset codes and personal details.</p>
+<button type="submit">Send message</button><p role="status" id="support-status"></p></form></section>
+<section id="support-inbox" class="station" hidden><h2>Contact messages</h2><a href="moderation.html">Moderator dashboard</a><label>Show <select id="support-filter"><option value="open">Open</option><option value="resolved">Resolved</option></select></label>
+<p role="status" id="inbox-status"></p><div id="case-list"></div><button type="button" id="earlier">Previous</button> <button type="button" id="later">Next</button></section></main></body></html>

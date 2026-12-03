@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-XspugWXv727gSsqZIMtxOb6i+nvHTjcEzp9Cpn0hcqg='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Multi-Cata: Characters</title>
@@ -26,8 +28,8 @@
     <main class="character-album"><h1>Characters - MultiCata</h1>
 
     <div class="character-buttons">
-        <button type="button" aria-pressed="false" onclick="showCharacter('Nart')"><img src="../images/nart.jpeg" alt="">Nart</button>
-        <button type="button" aria-pressed="false" onclick="showCharacter('Amanda')"><img src="../images/amanda.jpg" alt="">Amanda</button>
+        <button type="button" aria-pressed="false" data-character="Nart"><img src="../images/nart.jpeg" alt="">Nart</button>
+        <button type="button" aria-pressed="false" data-character="Amanda"><img src="../images/amanda.jpg" alt="">Amanda</button>
     </div>
 
       <div id="character-info">
@@ -36,6 +38,7 @@
 
     </main>
     <script>
+        for(const button of document.querySelectorAll("[data-character]"))button.addEventListener("click",()=>showCharacter(button.dataset.character));
         function showCharacter(character) {
 
             const info = document.getElementById("character-info");

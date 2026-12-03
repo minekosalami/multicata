@@ -8,8 +8,12 @@
     let render;
     supabaseClient.auth.onAuthStateChange((event, session) => {
         if (event === 'PASSWORD_RECOVERY') recoveryUser = session?.user?.id;
-        if (recoveryUser && session?.user?.id !== recoveryUser) recoveryUser = undefined;
-        if (render && !finished && (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_OUT')) render();
+        const changedAccount = recoveryUser && session?.user?.id !== recoveryUser;
+        if (changedAccount) {
+            recoveryUser = undefined;
+            document.querySelector('#setPassword')?.reset();
+        }
+        if (render && !finished && (changedAccount || event === 'PASSWORD_RECOVERY' || event === 'SIGNED_OUT')) render();
     });
     document.addEventListener('DOMContentLoaded', async () => {
         const request = document.querySelector('#requestReset');
@@ -84,8 +88,10 @@
                 if (error) throw error;
                 showCode();
                 status.textContent = 'If this address has a Multi-Cata account, follow the link in your email or enter the code below.';
-            } catch {
-                status.textContent = 'Could not request a reset email. Wait a moment and try again.';
+            } catch (error) {
+                status.textContent = error.code==='over_email_send_rate_limit' || error.status===429
+                    ? 'The email service is limiting requests. Wait before requesting another code.'
+                    : 'Could not request a reset email. Wait a moment and try again.';
             } finally { button.disabled = false; }
         };
         change.onsubmit = async event => {
@@ -102,6 +108,7 @@
                 const {data,error} = await supabaseClient.auth.getUser();
                 if (error || !recoveryUser || data.user?.id !== recoveryUser) {
                     recoveryUser = undefined;
+                    change.reset();
                     render();
                     return;
                 }

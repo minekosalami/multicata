@@ -35,6 +35,7 @@ function list(name,values,empty){
 }
 function display(){
     const state=radio.state, item=state?.current?.item;
+    if(state?.disabled){window.dispatchEvent(new Event("mc-radio-shutdown"));return;}
     find("air").textContent=item?"ON AIR":state?"OFF AIR":radio.message?"Unavailable":"Connecting";
     find("air").classList.toggle("on",Boolean(item));
     find("title").textContent=item?.title||"";
@@ -63,6 +64,15 @@ function display(){
     lastStationMessage=radio.message;
     if(!hasDetails||state===lastState||!state)return;
     lastState=state;
+    if(lastItem!==state.current?.id || !nowReady){
+        renderCurrent(item);
+        lastItem=state.current?.id;
+        nowReady=true;
+    }
+    renderLists(state);
+}
+let lastItem,nowReady=false;
+function renderCurrent(item){
     const now=find("now");now.replaceChildren();
     if(item){
         const artwork=artworkURL(supabaseClient,item);
@@ -79,6 +89,8 @@ function display(){
             MC.rpc("music_page",{wanted:item.music}).then(rows=>{heart.setAttribute("aria-pressed",Boolean(rows[0]?.saved));heart.textContent=rows[0]?.saved?"♥ Saved":"♡ Favorite";heart.disabled=false;}).catch(()=>{heart.textContent="Favorites unavailable";});
         }
     }else now.textContent="No broadcast is playing.";
+}
+function renderLists(state){
     list("history",state.history.map(h=>h.item.title+" · "+h.item.artist),"No broadcasts yet.");
     const scheduled=state.scheduled.map(q=>q.title+" · "+new Date(q.due).toLocaleString()+(q.timing==="exact"?" · Exact time":" · After song ends"));
     if(!scheduled.length && state.up_next)scheduled.push("Up next: "+state.up_next);
@@ -88,7 +100,7 @@ function display(){
     const total=state.votes.reduce((sum,v)=>sum+v.count,0);
     for(const v of state.votes){
         const row=MC.node("div"),bar=document.createElement("progress");bar.max=total||1;bar.value=v.count;bar.setAttribute("aria-label",v.title+" vote share");
-        const vote=MC.button(v.selected?"Selected":"Vote",async()=>{try{await MC.rpc("radio_vote",{ballot:state.round,choice:v.id});await radio.refresh();}catch{tell("This vote could not be saved.");}});
+        const vote=MC.button(v.selected?"Selected":"Vote",async()=>{if(v.selected || vote.disabled)return;vote.disabled=true;try{await MC.rpc("radio_vote",{ballot:state.round,choice:v.id});await radio.refresh();}catch(error){tell(communityError(error,"This vote could not be saved."));}finally{vote.disabled=!user;}});
         vote.disabled=!user;vote.setAttribute("aria-pressed",v.selected);
         row.append(MC.node("span",v.title+" · "+v.artist+" · "+v.count+(v.count===1?" vote ":" votes ")),vote,bar);votes.append(row);
     }
@@ -144,11 +156,12 @@ try{
     find("reset").onclick=()=>radio.resetKnobs();
     let timer;
     function stopView(){clearInterval(timer);release?.();release=null;}
+    window.addEventListener("mc-radio-shutdown",stopView,{once:true});
     let inView=true;
     function syncView(){
-        if(document.hidden||!inView||document.querySelector(".player-page")){stopView();return;}
+        if(radio.state?.disabled||document.hidden||!inView||document.querySelector(".player-page")){stopView();return;}
         if(release)return;
-        release=radio.observe(display);timer=setInterval(tick,500);
+        release=radio.observe(display,hasDetails);timer=setInterval(tick,500);
     }
     if(!hasDetails && "IntersectionObserver" in window){
         inView=false;

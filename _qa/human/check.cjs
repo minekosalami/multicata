@@ -118,9 +118,36 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await account.goto(base+'../index.html');await account.waitForURL('**/html/index.html');
  await account.goto(base+'account.html');await account.locator('#email').fill('local@example.test');await account.locator('#password').fill('local-example-password');
  await account.locator('#signUpButton').click();await account.getByText(/^Choose a username of/).waitFor();
- await account.locator('#signupUsername').fill('tester');
+ await account.locator('#age-confirm').check();await account.locator('#policy-confirm').check();await account.locator('#signupUsername').fill('tester');
  await account.locator('#signUpButton').click();await account.getByText('That username is already taken. Choose another.').waitFor();
  await account.locator('#signupUsername').fill('RadioFan');
+ await account.evaluate(()=>{
+    const register=supabaseClient.auth.signUp;
+    window.signupCalls=0;
+    supabaseClient.auth.signUp=async request=>{
+      window.signupCalls++;
+      return window.signupError?{error:window.signupError}:register(request);
+    };
+ });
+ await account.locator('#email').fill('missing-domain@');
+ await account.locator('#signUpButton').click();
+ await account.getByText(/^Check your email address for a missing/).waitFor();
+ assert.equal(await account.evaluate(()=>window.signupCalls),0);
+ await account.locator('#email').fill('local+radio@example.test');
+ for(const [error,message] of [
+    [{code:'over_email_send_rate_limit',status:429,message:'Email rate limit exceeded'},'MultiCata has reached its email sending limit.'],
+    [{code:'email_address_not_authorized',message:'Email address not authorized'}, "MultiCata couldn't send the confirmation email."],
+    [{message:'Error sending confirmation email',status:500}, "MultiCata couldn't send the confirmation email."],
+    [{code:'over_request_rate_limit',status:429,message:'Too many requests'},'Too many attempts.'],
+    [{code:'email_address_invalid',message:'Email address is invalid'}, "The signup service couldn't accept this email address."],
+    [{message:'Unknown email service error'},"We couldn't complete that request."]
+ ]){
+    await account.evaluate(value=>window.signupError=value,error);
+    await account.locator('#signUpButton').click();
+    await account.locator('#message').filter({hasText:message}).waitFor();
+    assert(await account.locator('#signUpButton').isEnabled());
+ }
+ await account.evaluate(()=>delete window.signupError);
  await account.locator('#signUpButton').click();await account.getByText('Account created! Check your email to verify it.').waitFor();
  await account.locator('#logInButton').click();await account.locator('#editProfile').waitFor();
  await account.getByText('@RadioFan',{exact:true}).waitFor();

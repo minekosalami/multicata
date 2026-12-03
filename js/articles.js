@@ -153,10 +153,16 @@
                 else {
                     rows=params.has("release")?await MC.rpc("release_liner_notes",{recording:params.get("release"),start_at:start}):await MC.rpc("browse_articles",{search_text:params.get("q")||"",selected_topic:params.get("topic")||"",selected_series:params.get("series")||"",writer:params.get("writer")||null,following_only:params.get("sort")==="following",featured_only:featured,most_liked:params.get("sort")==="liked",start_at:start});
                 }
-                const batch=document.createDocumentFragment();
+                const batch=document.createDocumentFragment(),names=new Map();
+                if(!preview && rows.length){
+                    const ids=[...new Set(rows.slice(0,limit).map(row=>row.author))];
+                    const authors=await query(table("profiles").select("user_id,username,id").in("user_id",ids).order("username",{nullsFirst:false}).order("id")).catch(()=>[]);
+                    for(const author of authors)if(!names.has(author.user_id))names.set(author.user_id,author.username);
+                }
                 for(const row of rows.slice(0,limit)){
                     const entry=node("article"),title=node("h3"),meta=node("p");
-                    title.append(link(row.title,url(row.id)));meta.append(preview?link(row.username?"@"+row.username:"Member profile",profile(row.author)):await byline(row.author)," · "+date(row.published_at));entry.append(title,meta);
+                    const name=preview?row.username:names.get(row.author);
+                    title.append(link(row.title,url(row.id)));meta.append(link(name?"@"+name:"Member profile",profile(row.author))," · "+date(row.published_at));entry.append(title,meta);
                     if(preview && row.image_key){
                         const img=node("img",null,"article-thumb");img.alt=row.image_alt||"";img.width=72;img.height=72;img.loading="lazy";entry.prepend(img);
                         const loadImage=async()=>{
@@ -210,9 +216,11 @@
         const row=await query(table("articles").select("*").eq("id",id).maybeSingle());
         if(!row){root.textContent="Article unavailable.";return;}
         document.title=row.title+" · MultiCata";
-        const meta=node("p",null,"article-meta");meta.append(await byline(row.author)," · "+(row.published?date(row.published_at):"Unpublished draft"));
+        const meta=node("p",null,"article-meta"),authorLink=link("Member profile",profile(row.author));
+        meta.append(authorLink," · "+(row.published?date(row.published_at):"Unpublished draft"));
         root.replaceChildren(node("h1",row.title),meta,render(row.body,row.id));
-        if(user?.id===row.author)root.append(link("Edit article","writing.html?edit="+row.id));
+        byline(row.author).then(result=>authorLink.replaceWith(result)).catch(()=>{});
+        if(user?.id===row.author)root.append(MC.icon(link("","writing.html?edit="+row.id),"edit","Edit article"));
         if(!row.published)return;
         const prose=root.querySelector(".article-prose"),controls=node("div",null,"article-views"),account=user?.id||"guest";
         meta.append(" · "+Math.max(1,Math.ceil(row.body.trim().split(/\s+/).length/200))+" min read");
@@ -261,7 +269,7 @@
         if(row.feature_note)root.append(node("p","Moderator note: "+row.feature_note));
         root.append((await MC.voting("article",[id],user))(id),link("More by this author","articles.html?writer="+row.author));
         if(user && user.id!==row.author)root.append(MC.report("article",id));
-        if(user && (await query(table("article_moderators").select("member").eq("member",user.id).maybeSingle()))){
+        if(user && (await query(table("article_moderators").select("member").eq("member",user.id).maybeSingle()).catch(()=>null))){
             const action=button(row.featured?"Remove from featured":"Approve",async()=>{
                 const note=row.featured?"":await communityDialog("Feature article","Approve",{label:"Moderator note (optional)",limit:300});
                 if(note===null)return;
@@ -403,7 +411,7 @@
             const key=row.id+"/"+crypto.randomUUID()+"."+ext;
             upload.disabled=true;
             try{await query(supabaseClient.storage.from("article-images").upload(key,file));body.setRangeText("\n\n!["+alt.value.trim()+"](image:"+key+")\n\n",body.selectionStart,body.selectionEnd,"end");body.focus();image.value="";extras.changed();status.textContent="Image inserted. Save your changes.";}
-            catch{status.textContent="Image upload failed.";}finally{upload.disabled=false;}
+            catch(error){status.textContent=communityError(error,"Image upload failed.");}finally{upload.disabled=false;}
         });
         const media=node("details");media.append(node("summary","Add an image"));const imageHint=node("p","Save a draft before adding an image.");imageHint.hidden=Boolean(row);media.append(imageHint,field("Image description",alt),field("Image file",image),upload);
         const preview=node("div",null,"writing-preview");preview.hidden=true;
@@ -441,7 +449,7 @@
                 directory.querySelector('[data-published="'+row.published+'"]').prepend(entry);
                 entry.textContent=row.title+" · "+(row.published?"Published":"Draft");
                 status.replaceChildren(row.published?"Published. ":"Draft saved. ",link("Read article",url(row.id)));
-            }catch{extras.state.textContent="Unsaved changes";status.textContent="Could not save. Reopen the latest version in another tab. Your text is still here.";}
+            }catch(error){extras.state.textContent="Unsaved changes";status.textContent=communityError(error,"Could not save. Reopen the latest version in another tab. Your text is still here.");}
             finally{save.disabled=publish.disabled=false;}
         };
     }

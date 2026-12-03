@@ -5,6 +5,22 @@ document.addEventListener("visibilitychange",suspendPageEffects);
 window.addEventListener("playerhost",suspendPageEffects);
 suspendPageEffects();
 const mainContent = document.querySelector("main");
+if(mainContent?.hasAttribute("data-session-view") && typeof supabaseClient!=="undefined"){
+    let member;
+    supabaseClient.auth.onAuthStateChange((event,session)=>{
+        const next=session?.user?.id||null;
+        if(event==="INITIAL_SESSION"){member=next;return;}
+        if(event!=="SIGNED_IN" && event!=="SIGNED_OUT")return;
+        if(member===next)return;
+        const known=member!==undefined;
+        member=next;
+        if(!known && event==="SIGNED_IN")return;
+        // Pending requests may finish after logout. Detach their original DOM.
+        mainContent.replaceWith(mainContent.cloneNode(false));
+        document.querySelectorAll("dialog[open]").forEach(dialog=>dialog.close());
+        if(!document.querySelector(".player-page"))location.reload();
+    });
+}
 if (mainContent) {
     const skip = document.createElement("a");
     mainContent.id ||= "main-content";
@@ -61,7 +77,7 @@ if (nav) {
         for (const [label, mark, destination] of [
             ["Write a post", "✎", "posts.html?compose=post"],
             ["Post an image", "▧", "posts.html?compose=image"],
-            ["Upload a song", "♫", "account.html?compose=music&v=radio-catalog"],
+            ["Publish music", "♫", "release-editor.html"],
             ["Write an article", "¶", "writing.html?compose=article"]
         ]) {
             const a = document.createElement("a");
@@ -91,7 +107,7 @@ if (nav) {
     const summary = document.createElement("summary");
     summary.textContent = "Menu";
     const panel = document.createElement("div");
-    for (const [name,file] of [["All Music","music"],["Favorite Music","favorites"],["Characters","characters"],["Notifications","notices"],["Private messages","inbox"],["Writing","writing"]]) {
+    for (const [name,file] of [["All Music","music"],["Favorite Music","favorites"],["Characters","characters"],["Notifications","notices"],["Private messages","inbox"],["Writing","writing"],["Search","search"],["Contact","support"],["Settings","settings"]]) {
         const a=document.createElement("a");
         a.href=new URL("../html/"+file+".html",document.currentScript.src).href;
         a.textContent=name;panel.append(a);
@@ -129,6 +145,20 @@ if (nav) {
     const field=document.createElement("div");field.className="star-field";field.setAttribute("aria-hidden","true");
     const pattern=document.createElement("div");field.append(pattern);document.body.prepend(field);
     menu.append(summary,panel);nav.append(menu);
+    function fitMenu(){
+        if(menu.open)panel.style.maxHeight=Math.max(0,window.innerHeight-menu.getBoundingClientRect().bottom-8)+"px";
+    }
+    menu.addEventListener("toggle",()=>{
+        if(menu.open){
+            fitMenu();
+            window.addEventListener("resize",fitMenu);
+            window.addEventListener("scroll",fitMenu,{passive:true});
+        }else{
+            window.removeEventListener("resize",fitMenu);
+            window.removeEventListener("scroll",fitMenu);
+        }
+    });
+    document.addEventListener("focusin",e=>{if(!menu.contains(e.target))menu.open=false;});
     document.addEventListener("click",e=>{if(!menu.contains(e.target))menu.open=false;});
     document.addEventListener("keydown",e=>{if(e.key==="Escape" && menu.open){menu.open=false;summary.focus();}});
 }
@@ -159,4 +189,15 @@ function communityDialog(title, action, options) {
         },{once:true});
         modal.showModal();(input || cancel).focus();
     });
+}
+
+if(document.querySelector(".site-header") && !document.querySelector(".community-footer")){
+    const footer=document.createElement("footer");footer.className="community-footer";
+    for(const [group,links] of [["Community",[["Rules","rules"],["Contact","support"]]],["Information",[["About MultiCata","about"],["Credits","credits"]]],["Legal",[["Privacy Policy","privacy"],["Terms of Service","terms"]]]]){
+        const section=document.createElement("section"), heading=document.createElement("strong");
+        heading.textContent=group;section.append(heading);
+        for(const [name,file] of links){const a=document.createElement("a");a.textContent=name;a.href=new URL("../html/"+file+".html",document.currentScript.src);section.append(a);}
+        footer.append(section);
+    }
+    document.body.append(footer);
 }

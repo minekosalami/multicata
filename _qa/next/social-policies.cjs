@@ -47,5 +47,15 @@ const {database,asUser,ids:[a,b,c]}=require('./local-db.cjs');
  assert.equal((await list(a,'following')).length,0);await rows(a,'select change_follow($1,false)',[b]);await assert.rejects(rows(a,'select change_follow($1,true)',[b]));
  for(let i=0;i<12;i++) await comment(c,'track',a,'test '+i);
  await assert.rejects(comment(c,'track',a,'over limit'));
+ const send=(sender,recipient)=>rows(sender,'insert into private_messages(sender,recipient,body) values($1,$2,$3)',[sender,recipient,'Fixture note']);
+ // Seed this minute's counter so the test does not depend on sending 31 requests in one clock minute.
+ await db.transaction(async tx=>{
+   await tx.query("insert into community_limits values($1,'private_messages',date_trunc('minute',clock_timestamp()),30)",[c]);
+ });
+ await assert.rejects(send(c,a),/Please wait a minute/);
+ assert.equal((await rows(c,'select id from private_messages where sender=$1',[c])).length,0);
+ await send(a,c);
+ await db.query("update community_limits set minute=minute-interval '1 minute' where owner=$1 and action='private_messages'",[c]);
+ await send(c,a);
  await db.close();console.log('PASS: existing duplicate profiles preserved, new duplicate registration denied, exclusive and removable votes, private favorites, stable like totals, authenticated writes, follow feed, guestbook visibility/moderation, reply depth/target, notices, private post discussions, blocks and comment throttling.');
 })().catch(e=>{console.error(e);process.exitCode=1});

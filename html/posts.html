@@ -2,6 +2,8 @@
 <html lang="en">
 
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-62yyXP9PV7rbRmegsnvF/ZzeBzIH6/C4JZZ05j/r+go='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -10,7 +12,7 @@
     <link rel="stylesheet" href="../css/site.css">
     <script src="../js/site.js" defer></script>
     <script src="../js/player.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
     <script src="../js/backend.js"></script>
 
     <style>
@@ -192,7 +194,7 @@
 
     <!-- POSTS -->
 
-    <main class="container">
+    <main data-session-view class="container">
 
         <h1>All Posts</h1><label id="feed-sort" hidden>Show <select id="post-filter"><option value="all">All posts</option><option value="following">Following</option></select></label>
 
@@ -210,6 +212,7 @@
 
             <label>Image <input id="postImage" type="file" accept="image/jpeg,image/png"></label>
             <label>Music <select id="postTrack"><option value="">None</option><option value="grasscats-pop">GrassCats Pop &middot; LLiosette</option></select></label>
+            <label>Post drafts <select id="post-drafts"><option value="">Choose draft</option></select></label><button type="button" id="draft-save">Save draft</button><button type="button" id="draft-delete">Delete draft</button>
             <button id="postButton">
                 Post
             </button>
@@ -305,6 +308,30 @@
     // LOAD POSTS
     // ==========================================
 
+    let draftId=null;
+    async function drafts(){
+        const picker=document.querySelector("#post-drafts");
+        const {data,error}=await supabaseClient.from("creator_drafts").select("id,content").eq("kind","post").order("updated_at",{ascending:false});
+        if(error)return;
+        picker.replaceChildren(new Option("Choose draft",""));for(const d of data)picker.add(new Option(d.content.text.slice(0,55)||"Post draft",d.id));picker.value=draftId||"";
+        picker.onchange=async()=>{draftId=picker.value||null;const d=data.find(x=>x.id===draftId);postContent.value=d?.content.text||"";document.querySelector("#postTrack").value=d?.content.track||"";const image=document.querySelector("#postImage");image.value="";
+            const selected=draftId,viewer=await MC.viewer();if(viewer&&d){const stored=await draftFiles(viewer.id,d.id,"get");if(stored?.image&&draftId===selected){const dt=new DataTransfer();dt.items.add(stored.image);image.files=dt.files;}}
+        };
+    }
+    document.querySelector("#draft-save").onclick=async()=>{
+        const content={text:postContent.value,track:document.querySelector("#postTrack").value};
+        const id=draftId||crypto.randomUUID();const viewer=await MC.viewer();if(!viewer)return;
+        try{await draftFiles(viewer.id,id,"put",{image:document.querySelector("#postImage").files[0]});}catch{message.textContent="Could not save the attachment on this device.";return;}
+        const t=supabaseClient.from("creator_drafts");
+        const {error}=await (draftId?t.update({content,updated_at:new Date().toISOString()}).eq("id",id):t.insert({id,kind:"post",content}));
+        if(!error){draftId=id;await drafts();}message.textContent=error?"Could not save draft.":"Post draft saved. Unpublished images stay on this device.";
+    };
+    document.querySelector("#draft-delete").onclick=async()=>{
+        if(!draftId||!await communityDialog("Delete this post draft?","Delete draft"))return;
+        const {error}=await supabaseClient.from("creator_drafts").delete().eq("id",draftId);if(error){message.textContent="Could not delete draft.";return;}
+        const viewer=await MC.viewer();if(viewer)await draftFiles(viewer.id,draftId,"delete");draftId=null;postContent.value="";document.querySelector("#postImage").value="";await drafts();
+    };
+    supabaseClient.auth.getUser().then(({data})=>{if(data.user)drafts();});
     const composeMode = new URLSearchParams(location.search).get("compose");
     let focusComposer = ["post","image"].includes(composeMode);
     async function loadPosts() {
@@ -484,6 +511,7 @@
             const avatar =
                 document.createElement("img");
 
+            avatar.loading = "lazy";
             avatar.className =
                 "avatar";
 
@@ -670,10 +698,11 @@
 
         try {
         const extras = {};
+        const submittedImage=image.files[0], submittedTrack=track.value;
         if (track.value === "grasscats-pop") extras.track = track.value;
         else if (track.value) extras.track_id = track.value;
         if (image.files[0]) extras.image_path = await uploadCommunityImage(user.id, image.files[0], "post-images");
-        const { error } = await supabaseClient
+        const { error } = draftId ? await supabaseClient.rpc("publish_post_draft",{target:draftId,body:content,extras}) : await supabaseClient
             .from("posts")
             .insert({
                 user_id: user.id,
@@ -686,18 +715,20 @@
             if (extras.image_path && error.code && /^[0-9A-Z]{5}$/.test(error.code)) {
                 await supabaseClient.storage.from("post-images").remove([extras.image_path]);
             }
-            message.textContent = "Your post could not be published. Please try again.";
+            message.textContent = communityError(error,"Your post could not be published. Please try again.");
             return;
         }
 
-        image.value = track.value = "";
-        postContent.value = "";
+        if(draftId){await draftFiles(user.id,draftId,"delete");draftId=null;await drafts();}
+        if(postContent.value.trim()===content)postContent.value = "";
+        if(image.files[0]===submittedImage)image.value="";
+        if(track.value===submittedTrack)track.value="";
         message.textContent = "Your post has been published.";
         await loadPosts();
         } catch (error) {
         console.error("Could not publish post:", error);
         message.textContent =
-            "Your post could not be published. Please check your connection and try again.";
+            communityError(error,"Your post could not be published. Please check your connection and try again.");
         } finally {
         postButton.disabled = false;
         }

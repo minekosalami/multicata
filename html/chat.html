@@ -2,6 +2,8 @@
 <html lang="en">
 
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-C09BWO2NGTbcrPRv33vrvqPnbjPWT8LIpMgtSRK0+b4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -10,7 +12,7 @@
     <link rel="stylesheet" href="../css/site.css">
     <script src="../js/site.js" defer></script>
     <script src="../js/player.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
     <script src="../js/backend.js"></script>
 
     <style>
@@ -207,7 +209,7 @@
     </header>
 
 
-    <main class="chat-container">
+    <main data-session-view class="chat-container">
 
         <div class="chat-title">
             <h1>Multi-Cata Chat</h1> <a href="inbox.html">Private messages</a>
@@ -413,6 +415,7 @@
             avatarElement.className =
                 "message-avatar";
 
+            avatarElement.loading = "lazy";
             avatarElement.src =
                 profile.profile_picture;
 
@@ -557,13 +560,13 @@
                 console.error(error);
 
                 document.getElementById("status").textContent =
-                    "Your message could not be sent. Please try again.";
+                    communityError(error,"Your message could not be sent. Please try again.");
 
                 return;
 
             }
 
-            input.value = "";
+            if(input.value.trim()===message)input.value = "";
             input.focus();
             document.getElementById("status").textContent = "Online";
         } catch (error) {

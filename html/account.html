@@ -2,6 +2,8 @@
 <html lang="en">
 
 <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-ynqpX4cd4YS7IgOEIJwUWnew093bACXIzxRHBIvmwms='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
 
     <meta charset="UTF-8">
 
@@ -12,7 +14,7 @@
     <link rel="stylesheet" href="../css/site.css">
     <script src="../js/site.js" defer></script>
     <script src="../js/player.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
     <script src="../js/backend.js"></script>
 
     <style>
@@ -177,11 +179,14 @@
 
         <label for="signupUsername">Username (for new accounts)</label>
         <input id="signupUsername" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
-        <button id="signUpButton" onclick="signUp()">
+        <label><input type="checkbox" id="age-confirm"> I am at least 13 years old.</label>
+        <label><input type="checkbox" id="policy-confirm"> I accept the <a href="terms.html">Terms</a> and <a href="rules.html">Community Rules</a> and acknowledge the <a href="privacy.html">Privacy Policy</a>.</label>
+        <label><input type="checkbox" id="announcement-consent"> Email me optional MultiCata announcements.</label>
+        <button id="signUpButton">
             Create Account
         </button>
 
-        <button id="logInButton" onclick="logIn()">
+        <button id="logInButton">
             Log In
         </button>
         <p><a href="reset.html">Forgot password?</a></p>
@@ -198,7 +203,7 @@
         <h2>Your profile</h2>
         <div class="account-username-row">
             <strong id="accountUsername"></strong>
-            <button type="button" id="changeUsername" onclick="openProfileEditor('username')">Change username</button>
+            <button type="button" id="changeUsername">Change username</button>
         </div>
 
         <p id="userEmail"></p>
@@ -206,7 +211,7 @@
         <p id="memberSince" class="member-since"></p>
         <p id="accountMessage" class="message" role="status" aria-live="polite"></p>
 
-        <button id="editProfile" onclick="openProfileEditor('profile')">
+        <button id="editProfile">
             Edit Profile
         </button>
 
@@ -217,31 +222,10 @@
             View My Profile
         </a>
 
-        <details class="music-publisher"><summary>Publish music</summary>
-            <form id="publishMusic">
-                <label>Track title <input name="title" maxlength="150" required></label>
-                <div class="recording-field">
-                    <label for="song-file">Audio file</label>
-                    <span id="song-limit">MP3, WAV, FLAC, M4A, or Ogg (Vorbis or Opus). Up to 50 MB per song.</span>
-                    <input id="song-file" name="recording" type="file" accept=".mp3,.wav,.flac,.m4a,.ogg,.oga,.opus,audio/mpeg,audio/wav,audio/flac,audio/mp4,audio/ogg" aria-describedby="song-limit" required>
-                </div>
-                <fieldset>
-                    <legend>Optional details</legend>
-                    <label>Release name <input name="releaseName" maxlength="150"></label>
-                    <label>Credits <textarea name="credits" rows="2" maxlength="1000"></textarea></label>
-                    <label>Release artwork <input name="art" type="file" accept="image/jpeg,image/png" aria-describedby="art-limit"></label>
-                    <small id="art-limit">JPEG or static PNG, up to 5 MB</small>
-                </fieldset>
-                <button type="submit" name="publish">Publish track</button>
-                <div class="song-transfer" hidden>
-                    <progress max="100" value="0" aria-label="Song upload progress"></progress>
-                    <span></span>
-                </div>
-                <p role="status"></p>
-            </form>
-        </details>
+        <p><a class="posts-button" href="release-editor.html">Publish music</a> · <a href="settings.html">Settings</a></p>
         <div class="account-links"><a href="writing.html">Writing</a> · <a href="favorites.html">Favorite Music</a> · <a href="notices.html">Notifications</a> · <a href="inbox.html">Private messages</a></div>
-        <button id="logOutButton" onclick="logOut()">
+        <p><a href="support.html">Contact the moderator about abuse or account deletion</a></p>
+        <button id="logOutButton">
             Log Out
         </button>
 
@@ -250,7 +234,7 @@
 
     <!-- PROFILE EDITOR -->
 
-    <form id="profileArea" onsubmit="event.preventDefault(); saveProfile()" novalidate>
+    <form id="profileArea" novalidate>
 
         <h2 id="editorHeading">Edit Your Profile</h2>
 
@@ -301,7 +285,6 @@
             id="profilePictureFile"
             class="profile-picture-file"
             accept="image/jpeg,image/png"
-            onchange="previewSelectedProfilePicture()"
         >
 
         <p id="pictureHelp" class="profile-picture-help">
@@ -337,7 +320,7 @@
         </button>
 
 
-        <button type="button" id="cancelProfile" onclick="cancelProfileEdit()">
+        <button type="button" id="cancelProfile">
             Cancel
         </button>
 
@@ -371,27 +354,47 @@
 
     function explainAuthError(error) {
         const text = (error.message || "").toLowerCase();
+        const code = error.code;
 
-        if (text.includes("invalid login credentials")) {
+        if (code === "over_email_send_rate_limit" || text.includes("email rate limit exceeded")) {
+            return "MultiCata has reached its email sending limit. Check your inbox and spam folder for an earlier message. If none arrived, try again later.";
+        }
+        if (code === "email_address_not_authorized" || text.includes("email address not authorized") ||
+            /(?:error|failed) sending (?:confirmation|verification) (?:mail|email)/.test(text)) {
+            return "MultiCata couldn't send the confirmation email. Please let the site owner know.";
+        }
+        if (code === "over_request_rate_limit" || error.status === 429) {
+            return "Too many attempts. Wait a few minutes before trying again.";
+        }
+        if (code === "signup_disabled" || code === "email_provider_disabled") {
+            return "Email signup is currently unavailable on MultiCata.";
+        }
+        if (code === "email_address_invalid") {
+            return "The signup service couldn't accept this email address. Check the spelling or use another address where you can receive mail.";
+        }
+        if (code === "invalid_credentials" || text.includes("invalid login credentials")) {
             return "Email or password is incorrect. Check your details and try again.";
         }
-        if (text.includes("email not confirmed")) {
+        if (code === "email_not_confirmed" || text.includes("email not confirmed")) {
             return "Please verify your email using the link we sent you before signing in.";
         }
-        if (text.includes("already registered") || text.includes("already been registered")) {
+        if (code === "user_already_exists" || code === "email_exists" || text.includes("already registered") || text.includes("already been registered")) {
             return "An account already uses this email. Try logging in instead.";
         }
         if (text.includes("password") && text.includes("at least")) {
             return "Choose a longer password and try again.";
         }
-        if (text.includes("email")) {
-            return "Enter a valid email address and try again.";
-        }
-
         return "We couldn't complete that request. Please try again.";
     }
 
-    document.getElementById("publishMusic").addEventListener("submit",publishTrack);
+    document.getElementById("profilePictureFile").addEventListener("change",previewSelectedProfilePicture);
+    document.getElementById("signUpButton").addEventListener("click",signUp);
+    document.getElementById("logInButton").addEventListener("click",logIn);
+    document.getElementById("changeUsername").addEventListener("click",()=>openProfileEditor('username'));
+    document.getElementById("editProfile").addEventListener("click",()=>openProfileEditor('profile'));
+    document.getElementById("logOutButton").addEventListener("click",logOut);
+    document.getElementById("profileArea").addEventListener("submit",event=>{event.preventDefault(); saveProfile();});
+    document.getElementById("cancelProfile").addEventListener("click",cancelProfileEdit);
 
     async function signUp() {
 
@@ -404,9 +407,17 @@
 
         const message = document.getElementById("message");
         const button = document.getElementById("signUpButton");
+        if (button.disabled) return;
 
         if (!email || !password) {
             message.textContent = "Enter your email address and password to create an account.";
+            return;
+        }
+
+        const emailInput = document.getElementById("email");
+        if (emailInput.validity.typeMismatch) {
+            message.textContent = "Check your email address for a missing @ sign, a missing domain, or a space.";
+            emailInput.focus();
             return;
         }
 
@@ -418,6 +429,7 @@
             return;
         }
 
+        if(!document.querySelector("#age-confirm").checked||!document.querySelector("#policy-confirm").checked){message.textContent="Confirm your age and review the policies before signing up.";return;}
         button.disabled = true;
         message.textContent = "Creating your account...";
 
@@ -426,8 +438,8 @@
                 email: email,
                 password: password,
                 options: {
-                    data: {username},
-                    emailRedirectTo: "https://multicata.com/html/account.html"
+                    data: {username,policy_version:"0.7",age_13:true,terms:true,announcement_email:document.querySelector("#announcement-consent").checked},
+                    emailRedirectTo: new URL("account.html",location.href).href
                 }
             });
 
@@ -548,7 +560,6 @@
         document.getElementById("email").value = "";
         document.getElementById("password").value = "";
         document.getElementById("signupUsername").value = "";
-        document.getElementById("publishMusic").reset();
         document.getElementById("message").textContent = "You have been logged out.";
         document.getElementById("accountMessage").textContent = "";
 
@@ -624,10 +635,10 @@
             location.replace(destination);
             return;
         }
+        if(params.get("next")==="release"){location.replace("release-editor.html");return;}
+        if(params.get("edit")==="username"||params.get("edit")==="profile")openProfileEditor(params.get("edit"));
         if (params.get("compose") === "music") {
-            const form = document.getElementById("publishMusic");
-            form.closest("details").open = true;
-            form.elements.title.focus();
+            location.replace("release-editor.html");
         }
     }
 
@@ -753,7 +764,7 @@
             await saveProfileChanges(staged);
         } catch (error) {
             console.error("Profile save failed:", error);
-            document.getElementById("profileMessage").textContent = error.message || "Could not save profile.";
+            document.getElementById("profileMessage").textContent = communityError(error,error.message || "Could not save profile.");
         } finally {
             try {
                 if (staged.length) await supabaseClient.storage.from("community-images").remove(staged);
@@ -860,10 +871,7 @@
                 user.id + "/avatar-" + crypto.randomUUID() + "." + extension;
 
             const { error: uploadError } =
-                await supabaseClient
-                    .storage
-                    .from("avatars")
-                    .upload(filePath, file, {
+                await uploadPublicMedia("avatars",filePath,file, {
                         cacheControl: "3600",
                         upsert: false,
                         contentType: file.type
@@ -872,7 +880,7 @@
             if (uploadError) {
 
                 document.getElementById("profileMessage").textContent =
-                        "Profile picture upload failed. Please try again.";
+                        communityError(uploadError,"Profile picture upload failed. Please try again.");
 
                 console.error(uploadError);
 
@@ -948,7 +956,7 @@
             } else {
 
                 document.getElementById("profileMessage").textContent =
-                    "We couldn't save your profile. Please try again.";
+                    communityError(error,"We couldn't save your profile. Please try again.");
 
             }
 

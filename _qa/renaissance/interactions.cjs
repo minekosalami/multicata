@@ -1,5 +1,6 @@
 const {chromium}=require('playwright'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {database,ids:[reader,writer,admin]}=require('../next/local-db.cjs');
+const {owner:admin}=require('../radio/station.cjs');
+const {database,ids:[reader,writer]}=require('../next/local-db.cjs');
 const {server,openVisitor}=require('../next/runtime.cjs');
 (async()=>{
  const db=await database();
@@ -10,6 +11,7 @@ const {server,openVisitor}=require('../next/runtime.cjs');
  const snap=(p,file)=>p.screenshot({path:path.join(out,file+'.png')});
  const act=(p,name)=>p.getByRole('button',{name,exact:true});
  try{
+ await db.query('insert into auth.users(id) values($1)',[admin]);
  await db.query('insert into article_moderators values($1)',[admin]);
  const w=await openVisitor(browser,db,errors,writer),a=await openVisitor(browser,db,errors,admin),r=await openVisitor(browser,db,errors,reader),g=await openVisitor(browser,db,errors,null);
  await w.goto(base+'writing.html');await w.getByLabel('Title',{exact:true}).fill('Local editorial proof');
@@ -29,7 +31,7 @@ const {server,openVisitor}=require('../next/runtime.cjs');
  await g.goto(base+'index.html');await g.locator('.article-thumb').scrollIntoViewIfNeeded();await g.waitForFunction(()=>document.querySelector('.article-thumb')?.naturalWidth>0);
  await r.goto(base+'index.html');const firstTrack=r.locator('.record-row').first();
  await act(firstTrack,'Like · 0').click();await act(firstTrack,'Like · 1').waitFor();
- await act(firstTrack,'♡ Favorite').click();await act(firstTrack,'♥ Saved').waitFor();
+ await act(firstTrack,'Favorite').click();await act(firstTrack,'Saved').waitFor();
  checks.home='Published image decoded in the homepage preview. Inline Like and Favorite persisted and repainted.';
  await r.goto(base+article);await r.getByLabel('Your message').fill('Disposable reader comment');await act(r,'Comment').click();await act(r,'Reply').waitFor();
  assert.equal(await r.getByText(/^View replies/).count(),0);

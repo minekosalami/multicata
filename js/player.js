@@ -15,7 +15,9 @@
     let frame, panel, audio, caption;
     const scriptBase = document.currentScript.src;
     let radio, radioReady;
-    function getRadio() {
+    async function getRadio() {
+        const {radioEnabled}=await import(new URL("radio-availability.js", scriptBase));
+        if (!radioEnabled) throw new Error("Radio disabled.");
         if (!radioReady) radioReady = import(new URL("radio-host.js", scriptBase)).then(async module => {
             radio = await module.station(scriptBase, () => {
                 setup();
@@ -188,8 +190,10 @@
     }
     function updateIndicator() {
         const button = frame?.contentDocument?.querySelector(".player-toggle") || toggle;
-        button.dataset.playing = String(!audio.paused);
+        button.dataset.playing = String(!audio.error && !audio.paused);
         button.title = caption.textContent;
+        window.dispatchEvent(new Event("recordplayback"));
+        frame?.contentWindow?.dispatchEvent(new Event("recordplayback"));
     }
     function setup() {
         if (panel) return;
@@ -210,7 +214,7 @@
         audio.addEventListener("pause", () => { updateIndicator(); remember(); });
         audio.addEventListener("ended",nextSong);
         window.addEventListener("pagehide", remember);
-        audio.addEventListener("error", () => { caption.textContent = "Recording could not be loaded."; });
+        audio.addEventListener("error", () => { caption.textContent = "Recording could not be loaded."; updateIndicator(); });
         const close = document.createElement("button");
         close.textContent = "Close player controls";
         close.onclick = closePanel;
@@ -290,12 +294,11 @@
         setup();
         show(play || panel.hidden);
         if (!panel.hidden) {
-            audio.preload="metadata";
             audio.focus({preventScroll:true});
         }
         if (play) {
             const src = track?.src || source.href;
-            if (audio.src !== new URL(src,source).href || caption.textContent !== (track?.title || defaultTitle)) {
+            if (audio.src !== new URL(src,source).href) {
                 if(started) previous.push(current());
                 audio.src=src;
             }
@@ -305,7 +308,12 @@
         }
     }
     function openQueue(){setup();show(true);if(queueBox){queueBox.open=true;queueLabel.focus();}}
-    window.multiCataPlayer = host || {openPlayer,openQueue,navigate,closePanel,enqueue,playCollection,getRadio};
+    function playingSource(){return audio && !audio.error && !audio.paused ? audio.src : null;}
+    function toggleRecording(track){
+        if(playingSource()===track.src)audio.pause();
+        else openPlayer(true,track);
+    }
+    window.multiCataPlayer = host || {playingSource,toggleRecording,openPlayer,openQueue,navigate,closePanel,enqueue,playCollection,getRadio};
     const queueShortcut=document.createElement("button");queueShortcut.className="mobile-queue";queueShortcut.textContent="Queue";
     queueShortcut.onclick=()=>window.multiCataPlayer.openQueue();toggle.after(queueShortcut);
     document.addEventListener("keydown", event => {

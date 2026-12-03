@@ -1,10 +1,12 @@
 <!doctype html>
 <html lang="en"><head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Private messages &middot; Multi-Cata</title>
     <link rel="stylesheet" href="../css/site.css">
     <script src="../js/site.js" defer></script><script src="../js/player.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
     <script src="../js/backend.js"></script><script src="../js/inbox.js" defer></script>
     <link rel="stylesheet" href="../css/community.css">
     <link rel="stylesheet" href="../css/listening-room.css">
@@ -20,7 +22,7 @@
             <a href="account.html" id="accountButton">Account</a>
         </nav>
     </header>
-<main><h1>Private messages</h1><nav id="threads" aria-label="Conversations"></nav>
+<main data-session-view><h1>Private messages</h1><nav id="threads" aria-label="Conversations"></nav>
 <h2 id="conversation"></h2><button hidden id="block"></button><button hidden id="older">Load earlier messages</button>
 <ol id="history"></ol><form id="send" hidden><label>Message<textarea name="body" required maxlength="2000"></textarea></label>
 <button name="submitButton">Send</button></form><p id="status" role="status"></p></main></body></html>

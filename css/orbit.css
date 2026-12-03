@@ -67,7 +67,7 @@ body.orbit-home {
 
 .orbit-home .portal-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    align-items: stretch;
+    align-items: start;
     gap: var(--opening-gap);
 }
 .orbit-home .flight-deck { gap: var(--opening-gap); }
@@ -116,8 +116,7 @@ body.orbit-home{position:relative;--spark:radial-gradient(ellipse 3.5px 1px at 5
 .orbit-home .music-station .record-row{border-bottom:1px dashed #88a59a}
 .orbit-home .music-station .record-row:last-child{border-bottom:0}
 .orbit-home .record-row>.reaction-bar{justify-content:flex-start}
-.orbit-home .record-row>.reaction-bar button{border-color:transparent;background:transparent;box-shadow:none;color:#58406b;text-decoration:underline;text-underline-offset:3px}
-.orbit-home .record-row>.reaction-bar button[aria-pressed=true]{background:#dee6ce;border-color:#77917b}
+
 .reading-station>header{position:relative;padding-left:1.15rem!important;background:linear-gradient(90deg,#dccee3,#ece1e5);border-bottom:4px double #776382}
 .orbit-home .reading-station .article-list h3{margin:.2rem 0;font-size:clamp(1.3rem,2vw,1.85rem);line-height:1.1}
 .orbit-home .reading-station .article-list article:first-child h3{font-size:clamp(1.65rem,2.7vw,2.15rem)}

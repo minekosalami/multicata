@@ -1,4 +1,4 @@
-﻿const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
 const engines=require('playwright'),{database,ids}=require('../next/local-db.cjs');
 const {openVisitor,server}=require('../next/runtime.cjs');
 (async()=>{
@@ -10,7 +10,7 @@ const {openVisitor,server}=require('../next/runtime.cjs');
     await new Promise(r=>server.listen(0,'127.0.0.1',r));
     const base='http://127.0.0.1:'+server.address().port+'/html/';
     try{
-        for(const n of [1,2])await db.query("insert into articles(title,author,body,published) values($1,$2,repeat('Local QA. ',15),true)",['QA article '+n,ids[n]]);
+        for(let n=1;n<=15;n++)await db.query("insert into articles(title,author,body,published) values($1,$2,repeat('Local QA. ',15),true)",['QA article '+n,ids[n%2]]);
         for(const name of (process.env.MC_ENGINES||'chromium,firefox,webkit').split(',')){
             const checks=[],errors=[],result={name,checks,errors};results.push(result);
             let browser;
@@ -49,27 +49,43 @@ const {openVisitor,server}=require('../next/runtime.cjs');
                     return 'Advanced on second track';
                 });
                 const writer=await openVisitor(browser,db,errors,ids[1],360);
+                await check('Local draft restores selected file bytes and deletes them', async()=>{
+                    await writer.goto(base+'release-editor.html');
+                    const roundTrip=await writer.evaluate(async()=>{
+                        const id=crypto.randomUUID();
+                        const file=new File([new Uint8Array([82,73,70,70])],'original.wav',{type:'audio/wav'});
+                        await draftFiles('fixture-member',id,'put',{song:file});
+                        const first=await draftFiles('fixture-member',id,'get');
+                        await draftFiles('fixture-member',id,'put',{cover:new File(['image'],'cover.jpg',{type:'image/jpeg'})});
+                        const next=await draftFiles('fixture-member',id,'get');
+                        await draftFiles('fixture-member',id,'delete');
+                        return [first.song.name,await first.song.text(),Object.keys(next),await draftFiles('fixture-member',id,'get')||null];
+                    });
+                    assert.deepEqual(roundTrip,['original.wav','RIFF',['cover'],null]);
+                });
                 await check('Invalid upload retains title and enables retry',async()=>{
                     await writer.goto(base+'account.html');await writer.getByText('Publish music',{exact:true}).click();
                     await writer.locator('[name=title]').fill('QA rejected recording');
-                    await writer.locator('[name=recording]').setInputFiles({name:'sample.mp3',mimeType:'audio/mpeg',buffer:Buffer.from('invalid audio')});
-                    await writer.getByRole('button',{name:'Publish track'}).click();
+                    await writer.getByLabel('Genre').selectOption('Other');await writer.locator('[name=files]').setInputFiles({name:'sample.mp3',mimeType:'audio/mpeg',buffer:Buffer.from('invalid audio')});
+                    await writer.getByRole('button',{name:'Publish release'}).click();
                     await writer.getByText('The file contents do not match the .mp3 extension.',{exact:true}).waitFor();
                     assert.equal(await writer.locator('[name=title]').inputValue(),'QA rejected recording');
-                    assert(await writer.getByRole('button',{name:'Publish track'}).isEnabled());
+                    assert(await writer.getByRole('button',{name:'Publish release'}).isEnabled());
                 });
-                await check('Retry article list after second author lookup fails',async()=>{
+                await check('Retry page two without duplicating previously loaded articles',async()=>{
                     await p.context().close();
                     const q=await openVisitor(browser,db,errors,null);
                     await q.route('**/js/backend.js',async r=>{
                         const res=await r.fetch();
-                        const fault="\nconst from=supabaseClient.from;let authorLookups=0;supabaseClient.from=(t)=>{const c=from(t);if(t==='profiles' && ++authorLookups===2)c.maybeSingle=async()=>({error:{message:'QA interrupted lookup'}});return c;};";
+                        const fault="\nconst rpc=supabaseClient.rpc;let failed=false;supabaseClient.rpc=(name,args)=>{if(name==='browse_articles' && args.start_at===12 && !failed){failed=true;return Promise.resolve({error:{message:'Temporary fixture outage'}});}return rpc(name,args);};";
                         await r.fulfill({response:res,body:await res.text()+fault});
                     });
-                    await q.goto(base+'articles.html');await q.getByText('Try loading articles again',{exact:true}).click();
-                    await q.waitForFunction(()=>document.querySelector('.article-list')?.textContent.includes('QA article 1')&&document.querySelector('.article-list')?.textContent.includes('QA article 2'));
+                    await q.goto(base+'articles.html');await q.locator('.article-list h3').nth(11).waitFor();
+                    await q.getByText('Load more articles',{exact:true}).click();
+                    await q.getByText('Try loading articles again',{exact:true}).click();
+                    await q.locator('.article-list h3').nth(14).waitFor();
                     const titles=await q.locator('.article-list h3').allTextContents();
-                    assert.equal(titles.length,2,titles.join(', '));return titles;
+                    assert.equal(titles.length,15);assert.equal(new Set(titles).size,15);return titles.length;
                 });
             }catch(e){result.blocked=e.message.slice(0,450);process.exitCode=1;}
             finally{fs.writeFileSync(path.join(out,name+'.json'),JSON.stringify(result,null,2));if(browser)await browser.close();}

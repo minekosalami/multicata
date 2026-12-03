@@ -229,14 +229,14 @@ enabled = true
 # addresses. If disabled, only the new email is required to confirm.
 double_confirm_changes = true
 # If enabled, users need to confirm their email address before signing in.
-enable_confirmations = false
+enable_confirmations = true
 # If enabled, users will need to reauthenticate or have logged in recently to change their password.
 secure_password_change = false
 # If enabled, users will need to provide their current password to change their password, unless
 # they signed in with a one-time password, magic link, or recovery link.
 # require_current_password = true
 # Controls the minimum amount of time that must pass before sending another signup confirmation or password reset email.
-max_frequency = "1s"
+max_frequency = "1m"
 # Number of characters used in the email OTP.
 otp_length = 6
 # Number of seconds before the email OTP expires (defaults to 1 hour).
@@ -433,4 +433,13 @@ enabled = true
 
 [functions.radio-verify]
 # The handler verifies the bearer token with Auth and checks the station owner grant.
+verify_jwt = false
+
+[functions.media-verify]
+verify_jwt = false
+
+[functions.delete-account]
+verify_jwt = false
+
+[functions.announcement-mail]
 verify_jwt = false

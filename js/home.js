@@ -40,9 +40,11 @@
                 const key=scope+w.id+":"+action,field=node("label"),box=node("input");
                 box.type="checkbox";box.checked=Boolean(localStorage.getItem(key));field.append(box," "+label+" "+title);choices.append(field);
                 function apply(){if(action==="collapse")w.classList.toggle("collapsed-widget",box.checked);else arrange();}
-                box.onchange=()=>{if(box.checked)localStorage.setItem(key,"1");else localStorage.removeItem(key);apply();};apply();
+                box.onchange=()=>{if(box.checked)localStorage.setItem(key,"1");else localStorage.removeItem(key);apply();};
+                if(action==="collapse")apply();
             }
         }
+        arrange();
         if(user){
             const {data}=await supabaseClient.from("articles").select("id,title").eq("author",user.id).eq("published",false).order("updated_at",{ascending:false}).limit(1).maybeSingle();
             if(data || localStorage.getItem("mc-writing:"+user.id+":new"))document.querySelector(".update-strip").append(link("Continue your draft",data?"writing.html?edit="+data.id:"writing.html"));

@@ -33,7 +33,9 @@ function paint(){
             if(approved)await manage("revoke",{id:r.id});
             else {
                 const url=radioURL(supabaseClient,{provider:r.id===MC.bundled?"bundled":"catalog",path:r.audio_path});
-                await manage("approve",{id:r.id,seconds:await duration(url)});
+                const {data}=r.id===MC.bundled?{}:await supabaseClient.from("tracks").select("duration_seconds").eq("id",r.id).maybeSingle();
+                const seconds=r.id===MC.bundled?104.10:data?.duration_seconds;
+                await manage("approve",{id:r.id,seconds:seconds>=1?seconds:await duration(url)});
             }
             status(approved?"Song removed from rotation.":"Song added to rotation.");
         }));return li;
@@ -146,10 +148,14 @@ async function setup(){
     });
     el("controls").hidden=false;status("");
     let lastState;
-    const update=()=>{const s=radio.state;el("current").textContent=s?.current?s.current.item.title+" · "+format(radio.elapsed())+" / "+format(s.current.item.seconds):"Off air";
+    const update=()=>{const s=radio.state;
+        if(s?.disabled){window.dispatchEvent(new Event("mc-radio-shutdown"));return;}
+        el("current").textContent=s?.current?s.current.item.title+" · "+format(radio.elapsed())+" / "+format(s.current.item.seconds):"Off air";
         if(s && s!==lastState){el("mode").value=s.manual?"manual":"auto";lastState=s;manage("list").catch(e=>status(e.message));}};
     const release=radio.observe(update);const clock=setInterval(update,1000);
-    window.addEventListener("pagehide",()=>{release();clearInterval(clock);if(recorder?.state==="recording")recorder.stop();stopMic();},{once:true});
+    const stop=()=>{release();clearInterval(clock);if(recorder?.state==="recording")recorder.stop();stopMic();};
+    window.addEventListener("pagehide",stop,{once:true});
+    window.addEventListener("mc-radio-shutdown",stop,{once:true});
     for(let offset=0;;){const rows=await MC.rpc("music_page",{mode:"recent",start_at:offset,take:50});
         catalog.push(...rows);if(!rows.length)break;offset+=rows.length;}
     await manage("list");

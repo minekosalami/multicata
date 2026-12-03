@@ -1,6 +1,9 @@
 {
   "private": true,
+  "version": "0.7.0",
   "scripts": {
+    "test:launch": "npm test && npm run test:radio && npm run test:stress && npm run test:remediation",
+    "test:remediation": "node _qa/next/budgets.cjs && node _qa/next/media-restore.cjs && node _qa/next/launch.cjs && node _qa/next/browser-policy.cjs && node _qa/next/wave.cjs && node _qa/next/bandwidth.cjs && node _qa/next/launch-prep.cjs && node _qa/next/public-media.cjs && node _qa/next/deletion-drill.cjs && node _qa/next/release-platform.cjs && node _qa/next/release-browser.cjs && node _qa/next/member-functions.cjs && node _qa/next/automod.cjs && node _qa/next/automod-browser.cjs",
     "test:radio": "node _qa/radio/station.cjs && node _qa/radio/verify.cjs && node _qa/radio/browser.cjs",
     "test": "npm run test:database && npm run test:community && npm run test:homepage",
     "test:stress": "node _qa/nine/stress.cjs && node _qa/nine/engines.cjs && node _qa/nine/soak.cjs",

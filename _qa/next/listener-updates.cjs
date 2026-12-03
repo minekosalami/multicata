@@ -97,6 +97,8 @@ const { owner, seed, rpc } = require('../radio/station.cjs');
         });
         await new Promise(done=>uploadServer.listen(0,'127.0.0.1',done));
         const target='http://127.0.0.1:'+uploadServer.address().port+'/upload';
+        // Exercise a same-origin request through the loopback proxy, matching the page CSP.
+        await desktop.route(origin+'/qa-upload',route=>route.continue({url:target}));
         const upload=await desktop.evaluate(async target=>{
             const progress=[];
             songUploadProgress.set(target,value=>progress.push(value));
@@ -105,7 +107,7 @@ const { owner, seed, rpc } = require('../radio/station.cjs');
                 const response=await fetchWithSongProgress(target,{method:'POST',body:bytes,headers:{Authorization:'Bearer local-test'}});
                 return {progress,status:response.status};
             }finally{songUploadProgress.delete(target);}
-        },target);
+        },origin+'/qa-upload');
         assert.equal(upload.status,200);
         assert.equal(received,8*1024*1024);
         assert(upload.progress.some(value=>value>0 && value<1));

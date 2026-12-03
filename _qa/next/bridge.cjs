@@ -4,6 +4,14 @@ const storedBytes=new WeakMap();
 module.exports=db=>async(_source,user,req)=>{
  try{
   if(user && !ids.includes(user) && user!=='fd38626e-243b-43f2-aa00-365b23380bb0')throw Error('Unknown fixture identity');
+  if(req.promote){
+   const {bucket,path}=req.promote;
+   if(!user||!path.startsWith(user+'/'))throw Error('Wrong fixture owner');
+   const stage=user+'/'+bucket+'/'+path.split('/')[1];
+   const result=await db.query("update storage.objects set bucket_id=$1,name=$2 where bucket_id='media-staging' and name=$3 returning name",[bucket,path,stage]);
+   if(result.rows.length!==1)throw Error('Missing staged fixture');
+   return {data:{message:'Verified.'},error:null};
+  }
   const data=await asUser(db,user,async tx=>{
    if(!storedBytes.has(db))storedBytes.set(db,new Map());
    if(req.sign){
@@ -12,12 +20,13 @@ module.exports=db=>async(_source,user,req)=>{
     if(!allowed.rows.length)throw Error("Image unavailable");
     return {signedUrl:storedBytes.get(db).get(path)};
    }
-   if(req.upload){await tx.query("insert into storage.objects(bucket_id,name) values($1,$2)",[req.upload.bucket,req.upload.path]);if(req.upload.bytes)storedBytes.get(db).set(req.upload.path,req.upload.bytes);return null;}
+   if(req.upload){await tx.query("insert into storage.objects(bucket_id,name,owner_id,metadata) values($1,$2,$3,$4)",[req.upload.bucket,req.upload.path,user,{size:req.upload.size}]);if(req.upload.bytes)storedBytes.get(db).set(req.upload.path,req.upload.bytes);return null;}
    if(req.name){
     const names=Object.keys(req.args);
     const args=names.map((n,i)=>ident(n)+' => $'+(i+1)).join(',');
-    const result=(await tx.query('select * from public.'+ident(req.name)+'('+args+')',Object.values(req.args))).rows;
-    return ['can_message','leave_comment','music_reaction','change_follow','remove_comment','mark_notices','radio_state','radio_can_edit','radio_manage','radio_vote'].includes(req.name)?result[0]?.[req.name]:result;
+    const result=(await tx.query('select * from public.'+ident(req.name)+'('+args+')',Object.values(req.args).map(v=>v && typeof v==='object' && (!Array.isArray(v)||req.name==='publish_release')?JSON.stringify(v):v))).rows;
+    if(['release_songs','browse_music_cards'].includes(req.name))return result.map(row=>row[req.name]);
+    return ['automod_queue','automod_review','publish_release','review_cases','erasure_finish','can_message' ,'leave_comment','music_reaction','change_follow','remove_comment','mark_notices','radio_state','radio_preview','radio_can_edit','radio_manage','radio_vote','send_support','support_inbox','support_moderator','resolve_support'].includes(req.name)?result[0]?.[req.name]:result;
    }
    const table=ident(req.table),values=[];
    const param=v=>{values.push(v);return '$'+values.length;};

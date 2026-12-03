@@ -1,9 +1,12 @@
 // Storage objects are immutable to client accounts. Verify the stored bytes before registration.
-import { createClient } from "npm:@supabase/supabase-js@2";
-const cors = {"Access-Control-Allow-Origin":"*", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info"};
-const reply = (status:number, message:string) => Response.json({message}, {status, headers:cors});
-
+import { createClient } from "npm:@supabase/supabase-js@2.119.2";
 Deno.serve(async request => {
+    const origin=request.headers.get("Origin");
+    const origins=["https://multicata.com","https://www.multicata.com",...(Deno.env.get("MC_RADIO_ORIGINS")||"").split(",").map(v=>v.trim()).filter(Boolean)];
+    if(origin && !origins.includes(origin))return new Response(null,{status:403,headers:{Vary:"Origin"}});
+    const cors:Record<string,string>={Vary:"Origin","Access-Control-Allow-Methods":"POST, OPTIONS","Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info"};
+    if(origin)cors["Access-Control-Allow-Origin"]=origin;
+    const reply=(status:number,message:string)=>Response.json({message},{status,headers:cors});
     if (request.method === "OPTIONS") return new Response(null,{headers:cors});
     if (request.method !== "POST") return reply(405,"Use POST.");
     try {

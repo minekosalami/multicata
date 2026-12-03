@@ -1,11 +1,13 @@
 const assert=require('node:assert/strict');
-const {database,asUser,ids:[reader,writer,admin]}=require('../next/local-db.cjs');
+const {owner:admin}=require('../radio/station.cjs');
+const {database,asUser,ids:[reader,writer]}=require('../next/local-db.cjs');
 (async()=>{
  const db=await database();
  const run=(who,sql,args=[])=>asUser(db,who,async tx=>(await tx.query(sql,args)).rows);
  const one=async(who,sql,args)=>(await run(who,sql,args))[0];
  const visible=async(user,id)=>!!await one(user,'select id from articles where id=$1',[id]);
  try{
+ await db.query('insert into auth.users(id) values($1)',[admin]);
  await db.query('insert into article_moderators values($1)',[admin]);
  await assert.rejects(run(reader,"insert into articles(title) values('Draft')"));
  await assert.rejects(run(reader,'insert into editorial_admins values($1)',[reader]));

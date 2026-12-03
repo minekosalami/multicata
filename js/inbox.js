@@ -52,8 +52,9 @@
                         const reason = (await communityDialog("Report message","Submit report",{label:"Reason for reporting (up to 500 characters)",limit:500}))?.trim();
                         if (!reason) return;
                         if (reason.length > 500) {status.textContent = "Use 500 characters or fewer."; return;}
-                        const {error} = await supabaseClient.from("message_reports").insert({message_id:m.id,reporter:user.id,reason});
-                        status.textContent = !error ? "Reported." : error.code === "23505" ? "Already reported." : "Could not submit report.";
+                        const explanation=await communityDialog("Report message","Send report",{label:"Additional information (optional)",limit:1500});if(explanation===null)return;
+                        const {error}=await supabaseClient.rpc("report_content",{kind:"message",target:m.id,reason,explanation});
+                        status.textContent = !error ? "Reported." : error.code === "23505" ? "Already reported." : communityError(error,"Could not submit report.");
                     };
                     item.append(report);
                 }
@@ -118,11 +119,16 @@
         const body = form.elements.body.value.trim();
         if (!body || form.elements.submitButton.disabled) return;
         form.elements.submitButton.disabled = true;
-        const {error} = await supabaseClient.from("private_messages").insert({sender:user.id,recipient:peer,body});
-        if (error) status.textContent = "Message could not be sent.";
-        else { form.elements.body.value = ""; status.textContent = "Sent."; }
-        await reload();
-        form.elements.submitButton.disabled = false;
+        try {
+            await result(supabaseClient.from("private_messages").insert({sender:user.id,recipient:peer,body}));
+            if(form.elements.body.value.trim()===body)form.elements.body.value="";
+            status.textContent="Sent.";
+            await reload();
+        } catch(error) {
+            status.textContent=error?.message==="Please wait a minute before trying again."
+                ? "You’ve sent several messages. Try again in a minute."
+                : "Message could not be sent. Your text is still here.";
+        } finally {form.elements.submitButton.disabled=false;}
     };
     await reload();
     window.addEventListener("focus",reload);

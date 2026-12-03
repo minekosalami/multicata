@@ -3,6 +3,16 @@ randomAssets/
 .env
 .env.*
 !.env.example
+*.age
+*.age.partial
+*.pgpass
+*.pgdump
+*.backup
+*.pem
+*.pfx
+*.key
+multicata-????????-??????-*/
+ops/*.local.json
 
 # Local review captures, historical reports and preview tools.
 _qa/**
@@ -18,6 +28,17 @@ _qa/**
 !_qa/next/bridge.cjs
 !_qa/next/local-db.cjs
 !_qa/next/runtime.cjs
+!_qa/next/launch.cjs
+!_qa/next/budgets.cjs
+!_qa/next/backup-operations.py
+!_qa/next/windows-backup.py
+!_qa/next/launch-prep.cjs
+!_qa/next/deletion-drill.cjs
+!_qa/next/public-media.cjs
+!_qa/next/bandwidth.cjs
+!_qa/next/wave.cjs
+!_qa/next/media-restore.cjs
+!_qa/next/browser-policy.cjs
 !_qa/next/journeys.cjs
 !_qa/next/listener-updates.cjs
 !_qa/next/social-policies.cjs
@@ -43,3 +64,11 @@ _qa/**
 !_qa/radio/*.cjs
 !_qa/radio/report.md
 !_qa/radio/*.png
+
+__pycache__/
+
+!_qa/next/release-platform.cjs
+!_qa/next/release-browser.cjs
+!_qa/next/member-functions.cjs
+!_qa/next/automod.cjs
+!_qa/next/automod-browser.cjs

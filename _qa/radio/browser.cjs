@@ -43,7 +43,7 @@ const out=process.env.RADIO_QA_DIR||__dirname;
     },offset);
     await p.context().route('**/js/backend.js',r=>r.fulfill({contentType:'application/javascript',body:
       fs.readFileSync('js/backend.js','utf8')+`
-      const oldRPC=supabaseClient.rpc;supabaseClient.rpc=async(name,args)=>{if(name==="radio_state")metrics.requests++;
+      const oldRPC=supabaseClient.rpc;supabaseClient.rpc=async(name,args)=>{if(["radio_preview","radio_state"].includes(name))metrics.requests++;
         const result=await oldRPC(name,args);if(!result.error && (name==="radio_vote" || name==="radio_announce_next" || name==="radio_manage" && args.action!=="list"))await announceRadioUpdate();return result;};
       supabaseClient.channel=(_,options)=>{
         let listeners={},members={};const key=options.config.presence.key;
@@ -72,13 +72,28 @@ const out=process.env.RADIO_QA_DIR||__dirname;
     const station=await multiCataPlayer.getRadio(),rpc=supabaseClient.rpc;
     await station.refresh();
     try {
-      supabaseClient.rpc=(name,args)=>name==='radio_state'?Promise.resolve({error:{message:'Fixture outage'}}):rpc(name,args);
+      supabaseClient.rpc=(name,args)=>['radio_preview','radio_state'].includes(name)?Promise.resolve({error:{message:'Fixture outage'}}):rpc(name,args);
       await station.refresh();
       if(!document.querySelector('[data-feedback]').textContent.includes('unavailable'))throw Error('Missing connection status');
     } finally {supabaseClient.rpc=rpc;}
     await station.refresh();
     if(document.querySelector('[data-feedback]').textContent)throw Error('Station error persisted after recovery');
   });
+  await a.evaluate(async()=>{
+    const station=await multiCataPlayer.getRadio(),rpc=supabaseClient.rpc;
+    let stale=true;
+    window.boundaryRefreshed=false;
+    supabaseClient.rpc=async(name,args)=>{
+      const response=await rpc(name,args);
+      if(["radio_preview","radio_state"].includes(name) && !response.error){
+        if(stale){stale=false;response.data.current.ends=new Date(Date.parse(response.data.server_time)-1000).toISOString();}
+        else {window.boundaryRefreshed=true;supabaseClient.rpc=rpc;}
+      }
+      return response;
+    };
+    await station.refresh();
+  });
+  await a.waitForFunction(()=>window.boundaryRefreshed,null,{timeout:4000});
   const aligned=await a.evaluate(()=>{
     const bounds=selector=>document.querySelector(selector).getBoundingClientRect();
     const radio=bounds('.radio-widget'), reference=bounds('.flight-deck'), music=bounds('#music'), posts=bounds('#posts');
@@ -92,7 +107,15 @@ const out=process.env.RADIO_QA_DIR||__dirname;
   await playing(a);await b.goto(url+'index.html');await b.locator('.site-nav').getByRole('link',{name:'Radio',exact:true}).click();
   await b.locator('[data-air].on').waitFor();assert.equal(await b.locator('.site-nav [aria-current=page]').innerText(),'Radio');
   await b.getByRole('button',{name:'Radio power'}).click();await playing(b);
-  const sample=p=>p.evaluate(()=>window.metrics.streams.find(m=>!m.paused).currentTime);
+  // A native element can briefly be paused between station entries. Capture the
+  // timestamp from the same poll that finds playback, and bound the transition.
+  const sample=async p=>{
+    const position=await p.waitForFunction(()=>{
+      const stream=window.metrics.streams.find(m=>!m.paused && m.readyState>=2);
+      return stream ? {time:stream.currentTime} : null;
+    },null,{timeout:2500,polling:50});
+    try{return (await position.jsonValue()).time;}finally{await position.dispose();}
+  };
   let samples=[];for(let i=0;i<5;i++){await new Promise(r=>setTimeout(r,220));const ts=await Promise.all([sample(a),sample(b)]);samples.push(Math.abs(ts[0]-ts[1]));}
   assert(Math.max(...samples)<1.25);results.syncDeltaSeconds=samples;results.joinPosition=await sample(b);
   const preset=(page,name)=>page.getByRole('group',{name:'Radio sound presets'}).getByRole('button',{name,exact:true});

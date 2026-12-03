@@ -15,10 +15,17 @@
             if(!row)throw Error("Recording unavailable.");
             document.title=row.title+" · Multi-Cata";
             root.append(node("h1",row.title),recording(row,true));
+            const {data:details}=await supabaseClient.from("tracks").select("release_id,genre,description").eq("id",id).maybeSingle();
+            if(details?.release_id)root.append(link("View release","release.html?id="+details.release_id));
+            if(details?.description)root.append(node("p",details.description));
+            if(details?.genre)root.append(node("p",details.genre));
+            const secondary=[];
+            if(user)secondary.push(MC.report("music",id));
+            if(user && row.user_id===user.id)secondary.push(link("Edit song",details?.release_id?"release-editor.html?edit="+details.release_id:"release-editor.html?song="+id));
             if(row.credits)root.append(node("p",row.credits,"track-credits"));
             if(row.release_name)root.append(link("Read release liner notes","articles.html?release="+id));
-            root.append(link("Read liner notes","articles.html?q="+encodeURIComponent("[track:"+id+"]")),link("Write liner notes","writing.html?track="+id));
-            root.append(reactBar(row,user),link("Share in a post","posts.html?track="+encodeURIComponent(id===MC.bundled?"grasscats-pop":id)),discussion("track",id,user,row.user_id));return;
+            secondary.push(link("Read liner notes","articles.html?q="+encodeURIComponent("[track:"+id+"]")),link("Write liner notes","writing.html?track="+id));
+            root.append(reactBar(row,user),MC.icon(link("","posts.html?track="+encodeURIComponent(id===MC.bundled?"grasscats-pop":id)),"share","Share in a post"),MC.moreActions(...secondary),discussion("track",id,user,row.user_id));return;
         }
         if(page==="notices"){
             if(!user){root.append(link("Sign in for notifications","account.html"));return;}
@@ -30,7 +37,20 @@
                 catch{status.textContent="Could not mark notifications as read.";}
             });
             mark.hidden=entries.every(r=>r.seen);root.append(mark,list);
+            const official=entries.filter(n=>["welcome","announcement","moderation","like","message","policy"].includes(n.kind));
+            const details=new Map();
+            if(official.length){
+                const res=await supabaseClient.from("community_notices").select("id,headline,detail").in("id",official.map(n=>n.id));
+                for(const n of res.data||[])details.set(String(n.id),n);
+            }
             for(const n of entries){
+                if(["welcome","announcement","moderation","like","message","policy"].includes(n.kind)){
+                    const d=details.get(String(n.id)),item=node("article",null,"notice"+(n.seen?"":" unread"));
+                    item.append(node("strong",n.kind==="like"?"Someone liked your work":d?.headline||({welcome:"Welcome to MultiCata!",message:"New private message",announcement:"Official announcement",moderation:"Moderation notice"})[n.kind]));
+                    if(d?.detail)item.append(node("p",d.detail));
+                    if(n.kind==="policy")item.append(link("Review policies","settings.html"));
+                    if(n.kind==="message")item.append(link("Open conversation","inbox.html?peer="+n.actor));list.append(item);continue;
+                }
                 const dest=n.topic==="article"?"article.html?id="+n.target:n.topic==="track"?MC.track(n.target):n.topic==="post"?"posts.html?post="+n.target:MC.profile(n.target);
                 const a=link("@"+(n.username || "Member")+" "+labels[n.kind],dest+(n.entry?"#comment-"+n.entry:""));
                 a.className="notice"+(n.seen?"":" unread");list.append(a);
@@ -44,8 +64,12 @@
         const sort=node("select");sort.setAttribute("aria-label","Sort music");
         const catalog=page==="catalogue";
         const searchText=catalog?(params.get("q")||"").trim():"";
+        const genre=node("select");genre.setAttribute("aria-label","Filter by genre");genre.add(new Option("All genres",""));
+        for(const name of ["Alternative","Pop","Rap","Instrumental","Other"])genre.add(new Option(name,name));
+        genre.value=params.get("genre")||"";genre.onchange=()=>browse(searchText,mode);
         function browse(text,order){
             const destination=new URL("music.html",location.href);
+            if(genre.value)destination.searchParams.set("genre",genre.value);
             if(text)destination.searchParams.set("q",text);
             if(order!=="recent")destination.searchParams.set("sort",order);
             if(!window.multiCataPlayer?.navigate(destination.href))location.assign(destination.href);
@@ -63,7 +87,7 @@
                 label.append(input);form.append(label,node("button","Search"));
                 if(searchText)form.append(button("Clear",()=>browse("",mode)));
                 form.onsubmit=event=>{event.preventDefault();browse(input.value.trim(),mode);};
-                bar.append(form);
+                bar.append(form,genre);
             }
             sort.onchange=()=>{if(catalog)browse(searchText,sort.value);else{mode=sort.value;load(true);}};
             bar.append(sort,link("Favorite Music","favorites.html"));
@@ -81,16 +105,23 @@
             });
             shuffle.disabled=true;bar.append(shuffle,link("All Music","music.html"));
         }
-        root.append(bar,list,more);
+        root.append(bar);
+        if(catalog && mode==="recent" && !searchText)root.append(node("h2","Recently Released"));
+        root.append(list,more);
         async function load(reset){
             const turn=++generation;
             if(reset){offset=0;list.replaceChildren();if(shuffle)shuffle.disabled=true;}
             more.disabled=true;more.hidden=true;status.textContent="Loading music…";
             try{
                 const request={mode,start_at:offset,take:pageSize+1};
-                const rows=searchText?await rpc("search_music",{...request,wanted:null,search_text:searchText}):await rpc("music_page",request);
+                let rows;
+                const groupedRecent=(page==="home" || catalog) && mode==="recent" && !searchText;
+                if(groupedRecent || catalog && genre.value){
+                    rows=await rpc("browse_music_cards",{section:groupedRecent?"Recent":"Tracks",query_text:searchText,category:genre.value,ordering:mode,start_at:offset,take:pageSize+1});
+                }else rows=searchText?await rpc("search_music",{...request,wanted:null,search_text:searchText}):await rpc("music_page",request);
                 if(turn!==generation)return;
                 for(const row of rows.slice(0,pageSize)){
+                    if(row.kind==="Release"){list.append(releaseCard(row));continue;}
                     const item=recording(row);
                     if(page==="home" && user)item.append(reactBar(row,user));
                     if(fav){
@@ -98,7 +129,7 @@
                             remove.disabled=true;
                             try{await rpc("music_reaction",{rec:row.id,choice:"unsave"});await load(true);}
                             catch{status.textContent="Could not remove favorite.";remove.disabled=false;}
-                        });item.querySelector(".row-actions").append(remove);
+                        });item.querySelector(".row-actions").append(MC.icon(remove,"saved","Remove favorite"));
                     }
                     list.append(item);
                 }

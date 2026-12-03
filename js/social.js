@@ -33,39 +33,77 @@ const MC = (() => {
     }
     function media(row) {
         const src = row.id === bundled ? new URL("../audio/GrassCatsPopM.mp3", location.href).href :
-            supabaseClient.storage.from("creator-music").getPublicUrl(row.audio_path).data.publicUrl;
+            publicMediaURL(supabaseClient,"creator-music",row.audio_path);
         return {src,title:row.title+" · "+row.artist,id:row.id};
     }
-    function recording(row, detailed=false) {
-        const el=node("article",null,"record-row");
+    const glyphs = {play:"▶",pause:"Ⅱ",queue:"≡+",like:"↑",dislike:"↓",favorite:"♡",saved:"♥",more:"•••",share:"↗",edit:"✎",copy:"⧉",copied:"✓",reply:"↩"};
+    function icon(control, kind, label, count) {
+        control.classList.add("music-icon");
+        control.dataset.icon=kind;
+        control.title=label;
+        control.setAttribute("aria-label",label);
+        const mark=node("span",glyphs[kind],"action-glyph");
+        mark.setAttribute("aria-hidden","true");
+        control.replaceChildren(mark);
+        if(count!=null)control.append(node("span",String(count),"action-count"));
+        return control;
+    }
+    function artwork(src) {
+        const sleeve=node("span",null,"music-art");
+        sleeve.setAttribute("aria-hidden","true");
+        if(src){
+            const image=node("img");
+            image.alt=""; image.loading="lazy"; image.decoding="async";
+            image.onerror=()=>image.remove();
+            image.src=src;sleeve.append(image);
+        }
+        return sleeve;
+    }
+    function moreActions(...items) {
+        const menu=node("details",null,"music-more");
+        const trigger=icon(node("summary"),"more","More actions");
+        const choices=node("div");choices.append(...items);menu.append(trigger,choices);
+        menu.onkeydown=e=>{if(e.key==="Escape"){menu.open=false;trigger.focus();}};
+        menu.onfocusout=e=>{if(!menu.contains(e.relatedTarget))menu.open=false;};
+        return menu;
+    }
+    function syncPlayback(scope=document) {
+        const playing=window.multiCataPlayer?.playingSource?.();
+        for(const b of scope.querySelectorAll("[data-record-src]")){
+            const kind=playing===b.dataset.recordSrc?"pause":"play";
+            if(b.dataset.icon!==kind)icon(b,kind,(kind==="pause"?"Pause ":"Play ")+b.dataset.recordTitle);
+        }
+    }
+    window.addEventListener("recordplayback",()=>syncPlayback());
+    function recording(row, detailed=false, inRelease=false) {
+        const el=node("article",null,"record-row music-row");
         const text=node("div",null,"record-text");
         const title=link(row.title,track(row.id)); title.className="record-name";
-        const by=link(row.artist,row.user_id ? profile(row.user_id) : "lliosette.html");
-        const credit=node("div",null,"record-credit"); credit.append(by);
-        if(row.release_name) credit.append(" · "+row.release_name);
         if(!detailed)text.append(title);
-        text.append(credit);
-        const controls=node("div",null,"row-actions");
-        const play=button("Play",()=>window.multiCataPlayer.openPlayer(true,media(row)));
-        play.setAttribute("aria-label","Play "+row.title);
+        if(!inRelease){
+            const credit=node("div",null,"record-credit");
+            credit.append(link(row.artist,row.user_id ? profile(row.user_id) : "lliosette.html"));
+            if(row.release_name)credit.append(" · ",row.release_id?link(row.release_name,"release.html?id="+row.release_id):row.release_name);
+            text.append(credit);
+            el.append(artwork(row.art?publicMediaURL(supabaseClient,"community-images",row.art):row.id===bundled && !document.querySelector(".orbit-home")?"../landingimages/mc0.4.1.png":null));
+        }
+        const controls=node("div",null,"row-actions"),status=feedback(),song=media(row);
+        const play=button("",()=>{
+            const player=window.multiCataPlayer;
+            if(player.toggleRecording)player.toggleRecording(song);
+            else player.openPlayer(true,song);
+        });
+        play.dataset.recordSrc=song.src;play.dataset.recordTitle=row.title;
         let clearFeedback;
-        const enqueue=button("Queue",()=>{
-            window.multiCataPlayer.enqueue(media(row));
+        const enqueue=icon(button("",()=>{
+            window.multiCataPlayer.enqueue(song);
             status.textContent="Added to queue.";
             clearTimeout(clearFeedback);
             clearFeedback=setTimeout(()=>{status.textContent="";},3500);
-        });
-        enqueue.setAttribute("aria-label","Queue "+row.title);
-        controls.append(play,enqueue);
-        const status=feedback();
-        if ((row.art || row.id===bundled) && !(row.id===bundled && document.querySelector(".portal"))) {
-            const image=node("img"); image.alt=""; image.loading="lazy";
-            image.onerror=()=>image.remove();
-            image.src=row.art ? supabaseClient.storage.from("community-images").getPublicUrl(row.art).data.publicUrl : "../landingimages/mc0.4.1.png"; el.append(image);
-        }
-        el.append(text,controls);
-        if (!detailed && Number(row.likes)>0 && !document.querySelector(".orbit-home")) text.append(node("small",row.likes+" "+(Number(row.likes)===1?"like":"likes")));
-        el.append(status);
+        }),"queue","Queue "+row.title);
+        controls.append(play,enqueue);el.append(text,controls,status);
+        syncPlayback(el);
+        if(!detailed && !inRelease && Number(row.likes)>0 && !document.querySelector(".orbit-home"))text.append(node("small",row.likes+(Number(row.likes)===1?" like":" likes")));
         return el;
     }
     function reactBar(row,user,onChange) {
@@ -76,20 +114,23 @@ const MC = (() => {
         const dislike=button("Dislike",()=>change(row.my_vote===-1?"unvote":"dislike"));
         const heart=button("",()=>change(row.saved?"unsave":"save"));
         function paint() {
-            like.textContent="Like · "+row.likes;
-            heart.textContent=row.saved?"♥ Saved":"♡ Favorite";
+            icon(like,"like","Like · "+row.likes,row.likes);
+            icon(dislike,"dislike","Dislike");
+            icon(heart,row.saved?"saved":"favorite",row.saved?"Saved":"Favorite");
             for(const [b,active] of [[like,row.my_vote===1],[dislike,row.my_vote===-1],[heart,row.saved]]) b.setAttribute("aria-pressed",String(active));
         }
         async function change(choice) {
             like.disabled=dislike.disabled=heart.disabled=true;
+            area.setAttribute("aria-busy","true");onChange?.();
             try {
-                await rpc("music_reaction",{rec:row.id,choice});
-                const [fresh]=await rpc("music_page",{wanted:row.id});
-                Object.assign(row,fresh);paint();
+                const [updated]=await rpc("update_music_reaction",{rec:row.id,choice});
+                Object.assign(row,updated);
+                paint();
                 state.textContent=choice==="save"?"Saved to Favorite Music.":choice==="unsave"?"Removed from Favorite Music.":"Vote updated.";
-                onChange?.();
-            } catch {state.textContent="Could not update this recording. Try again.";}
-            finally {like.disabled=dislike.disabled=heart.disabled=false;}
+            } catch(error) {state.textContent=communityError(error,"Could not update this recording. Try again.");}
+            finally {
+                area.removeAttribute("aria-busy");like.disabled=dislike.disabled=heart.disabled=false;onChange?.();
+            }
         }
         paint();area.append(like,dislike,heart,state);return area;
     }
@@ -118,13 +159,14 @@ const MC = (() => {
                 try {
                     await rpc("set_writing_vote",{kind,target:id,choice:state.get(id).choice===value?0:value});
                     state.set(id,(await read([id])).get(id));status.textContent="";
-                } catch {status.textContent="Vote could not be updated. Try again.";}
+                } catch(error) {status.textContent=communityError(error,"Vote could not be updated. Try again.");}
                 paint();
             }));
             function paint() {
                 const row=state.get(id);
                 buttons.forEach((b,i)=>{
-                    b.textContent=(i?"Dislike":"Like")+" · "+(i?row.dislikes||0:row.likes||0);
+                    const count=i?row.dislikes||0:row.likes||0;
+                    icon(b,i?"dislike":"like",(i?"Dislike":"Like")+" · "+count,count);
                     b.setAttribute("aria-pressed",String(row.choice===(i?-1:1)));b.disabled=!user;
                 });
             }
@@ -134,19 +176,21 @@ const MC = (() => {
     function report(kind,id) {
         return button("Report",async e=>{
             const b=e.currentTarget;
-            const reason=await communityDialog("Report "+kind,"Submit report",{label:"Reason",limit:500});
+            const reason=await communityDialog("Report "+kind,"Continue",{label:"Reason for reporting",limit:500});
             if(!reason?.trim())return;
+            const explanation=await communityDialog("Report "+kind,"Submit report",{label:"Additional information (optional)",limit:1500});
+            if(explanation===null)return;
             b.disabled=true;
-            const {error}=await supabaseClient.from("writing_reports").insert({[kind==="article"?"article":"entry"]:id,reason:reason.trim()});
-            b.textContent=!error || error.code==="23505"?"Reported":"Try reporting again";b.disabled=b.textContent==="Reported";
+            const {error}=await supabaseClient.rpc("report_content",{kind,target:id,reason:reason.trim(),explanation});
+            b.textContent=!error || error.code==="23505"?"Reported":communityError(error,"Try reporting again");b.disabled=b.textContent==="Reported";
         });
     }
     function copyLink(label,href) {
-        return button(label,async e=>{
+        return icon(button("",async e=>{
             const b=e.currentTarget;
-            try {await navigator.clipboard.writeText(new URL(href,location.href).href);b.textContent="Copied";}
+            try {await navigator.clipboard.writeText(new URL(href,location.href).href);icon(b,"copied","Link copied");}
             catch {const a=link("Open link",href);b.replaceWith(a);}
-        });
+        }),"copy",label);
     }
 
     function discussion(topic,target,user,owner) {
@@ -173,10 +217,11 @@ const MC = (() => {
             e.preventDefault(); if(!input.value.trim() || send.disabled) return;
             send.disabled=true;
             try {
-                await rpc("leave_comment",{topic,target,message:input.value.trim(),parent});
+                const submitted=input.value;
+                await rpc("leave_comment",{topic,target,message:submitted.trim(),parent});
                 if(parent)expanded.add(parent);
-                input.value="";choose(null);await load();status.textContent="Posted.";
-            } catch(e){status.textContent=e.message?.includes("minute")?"Please wait a minute before posting again.":"Could not post this message.";}
+                if(input.value===submitted){input.value="";choose(null);}await load();status.textContent="Posted.";
+            } catch(e){status.textContent=communityError(e,"Could not post this message.");}
             finally {send.disabled=false;}
         };
         async function load(){
@@ -193,7 +238,7 @@ const MC = (() => {
                     const el=node("article",null,row.parent_id?"comment reply":"comment");el.id="comment-"+row.id;
                     const head=node("header");head.append(link("@"+(row.username || "Member"),profile(row.author))," · ",node("time",new Date(row.created_at).toLocaleString()));
                     const body=node("p");mentions(body,row.body);el.append(head,body);
-                    if(user && !row.parent_id) el.append(button("Reply",()=>choose(row)));
+                    if(user && !row.parent_id) el.append(icon(button("",()=>choose(row)),"reply","Reply"));
                     if(user && (row.author===user.id || (topic==="guestbook" && owner===user.id))) {
                         el.append(button("Remove",async()=>{
                             if(!await communityDialog("Remove this comment and its replies?","Remove")) return;
@@ -202,12 +247,12 @@ const MC = (() => {
                     }
                     el.append(votes(row.id),copyLink("Copy link","#comment-"+row.id));
                     if(user && row.author!==user.id)el.append(report("comment",row.id));
-                    if(user?.id===row.author)el.append(button("Edit",async()=>{
+                    if(user?.id===row.author)el.append(icon(button("",async()=>{
                         const text=await communityDialog("Edit message","Save",{label:"Message",limit:1500,value:row.body});
                         if(!text?.trim())return;
                         const {error}=await supabaseClient.from("community_comments").update({body:text.trim()}).eq("id",row.id);
-                        if(error)status.textContent="Could not save this edit.";else await load();
-                    }));
+                        if(error)status.textContent=communityError(error,"Could not save this edit.");else await load();
+                    }),"edit","Edit"));
                     if(row.edited_at)head.append(" (edited)");
                     return el;
                 }
@@ -254,7 +299,7 @@ const MC = (() => {
                 const followed=followers.some(p=>p.user_id===user.id);
                 const follow=button(followed?"Unfollow":"Follow",async()=>{
                     follow.disabled=true;
-                    try {await rpc("change_follow",{person,desired:!followed});await render();}catch{status.textContent="Could not change follow status.";follow.disabled=false;}
+                    try {await rpc("change_follow",{person,desired:!followed});await render();}catch(error){status.textContent=communityError(error,"Could not change follow status.");follow.disabled=false;}
                 });controls.append(follow);
             }
             for(const [name,people] of [["Followers",followers],["Following",following]]) {
@@ -267,5 +312,5 @@ const MC = (() => {
         }
         try{await render();}catch{status.textContent="Follow information unavailable.";}
     }
-    return {bundled,node,link,button,feedback,rpc,viewer,profile,track,mentions,media,recording,reactBar,discussion,relationships,voting,report,copyLink};
+    return {bundled,node,link,button,artwork,icon,moreActions,feedback,rpc,viewer,profile,track,mentions,media,recording,reactBar,discussion,relationships,voting,report,copyLink};
 })();

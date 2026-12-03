@@ -22,14 +22,14 @@ async function validateImage(file) {
 async function uploadCommunityImage(userId, file, bucket = "community-images") {
     await validateImage(file);
     const path = userId + "/" + crypto.randomUUID() + (file.type === "image/png" ? ".png" : ".jpg");
-    const { error } = await supabaseClient.storage.from(bucket).upload(path, file);
+    const { error } = bucket==="community-images" ? await uploadPublicMedia(bucket,path,file,{cacheControl:"86400",contentType:file.type}) : await supabaseClient.storage.from(bucket).upload(path,file);
     if (error) throw error;
     return path;
 }
 
 function communityImage(path, owner) {
     if (typeof path !== "string" || !path.startsWith(owner + "/")) return null;
-    return supabaseClient.storage.from("community-images").getPublicUrl(path).data.publicUrl;
+    return publicMediaURL(supabaseClient,"community-images",path);
 }
 
 function socialUrl(value) {
@@ -74,10 +74,16 @@ function renderPostMedia(container, post) {
 }
 
 function postActions(container, post, user, refresh) {
+    if(user)container.append(MC.report("post",post.id));
     if (post.user_id !== user?.id) return;
+    container.append(MC.button(post.pinned?"Unpin post":"Pin to profile",async e=>{
+        const b=e.currentTarget;b.disabled=true;
+        try{await MC.rpc("pin_post",{target:post.id,pinned_state:!post.pinned});await refresh();}
+        catch{b.textContent="Could not update pin";b.disabled=false;}
+    }));
     const edit = document.createElement("button");
     const remove = document.createElement("button");
-    edit.textContent = "Edit";
+    MC.icon(edit,"edit","Edit");
     remove.textContent = "Delete";
     const status = document.createElement("span");
     status.setAttribute("role", "status");
@@ -90,8 +96,8 @@ function postActions(container, post, user, refresh) {
             if (error) throw error;
             if (content === null && post.image_path) await supabaseClient.storage.from("post-images").remove([post.image_path]);
             await refresh();
-        } catch {
-            status.textContent = "Could not change this post. Try again.";
+        } catch (error) {
+            status.textContent = communityError(error,"Could not change this post. Try again.");
         } finally {
             edit.disabled = remove.disabled = false;
         }

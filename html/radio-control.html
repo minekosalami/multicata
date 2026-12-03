@@ -1,15 +1,18 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="en"><head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta name="referrer" content="strict-origin-when-cross-origin"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Radio Control Panel · Multi-Cata</title>
 <link rel="stylesheet" href="../css/site.css"><link rel="stylesheet" href="../css/renaissance.css"><link rel="stylesheet" href="../css/radio.css">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="../js/backend.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script><script src="../js/backend.js"></script>
 <script src="../js/site.js" defer></script><script src="../js/player.js" defer></script>
 <script src="../js/social.js"></script><script src="../js/music.js?v=audio-50mb"></script>
-<script type="module" src="../js/radio-control.js"></script></head>
+<script type="module" src="../js/radio-entry.js"></script></head>
 <body class="radio-page"><header class="site-header"><a class="site-brand" href="index.html">Multi-Cata</a>
 <nav class="site-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="articles.html">Articles</a><a href="posts.html">Posts</a><a href="chat.html">Chat</a><a href="account.html">Account</a></nav></header>
 <main class="radio-layout radio-desk">
-<div class="desk-heading"><h1>Radio Control Panel</h1><a href="radio.html">Listen to the station</a></div>
+<section class="receiver" data-disabled-receiver><h1>mCata Radio</h1><div class="radio-screen">The mCata radio is disabled until data is migrated to Cloudflare R2. Sorry for the inconvenience.</div></section>
+<template data-radio-content><div class="desk-heading"><h1>Radio Control Panel</h1><a href="radio.html">Listen to the station</a></div>
 <p id="panel-status" role="status">Checking access…</p>
 <div id="controls" hidden>
 <section class="desk-current" aria-labelledby="current-heading">
@@ -41,4 +44,4 @@
 <label>DJ mode<select id="mode"><option value="auto">Automatic (listener voting on)</option><option value="manual">Manual DJ (listener voting off)</option></select></label>
 <button id="skip">Skip current broadcast</button><h2>Music in rotation</h2><p id="summary"></p>
 <label>Search catalog<input type="search" id="search"></label><ul id="catalog"></ul>
-</div></details></div></main></body></html>
+</div></details></div></template></main></body></html>

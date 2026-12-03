@@ -2,6 +2,8 @@ const assert=require('node:assert/strict');
 const {database,asUser,ids}=require('../next/local-db.cjs');
 const owner='fd38626e-243b-43f2-aa00-365b23380bb0', bundled='00000000-0000-4000-8000-000000000041';
 async function seed(db){
+    await db.query('select mc_radio.set_available(true)');
+    db.radioFixtureEnabled=true;
     await db.query('insert into auth.users values ($1)',[owner]);
     await db.query('insert into article_moderators values ($1)',[owner]);
 }
@@ -21,7 +23,7 @@ async function checks(){
         await assert.rejects(asUser(db,member,tx=>tx.query("update public.radio_updates set revision=0")));
         await assert.rejects(asUser(db,member,tx=>tx.query("insert into storage.objects values('radio-announcements',$1)",[owner+'/'+ids[0]+'.mp3'])));
     }
-    await db.query('insert into article_moderators values ($1)',[ids[0]]);
+    await assert.rejects(db.query('insert into article_moderators values ($1)',[ids[0]]),{code:'23514'});
     assert.equal(await rpc(db,ids[0],'radio_can_edit()'),false);
     // Check that random rotation advances with no votes, queue or moderator action.
     const start=(await state()).current;
@@ -31,6 +33,9 @@ async function checks(){
     await db.exec("update mc_radio.history set started=started-interval '105 seconds',ends=ends-interval '105 seconds'");
     let s=await state();assert.equal(s.votes.length,4);assert.equal(new Set(s.votes.map(v=>v.id)).size,4);
     for(const member of ids)await vote(member,s.round,ids[1]);
+    const revision=async()=>(await db.query('select revision from radio_updates')).rows[0].revision;
+    const prior=await revision();
+    await vote(ids[0],s.round,ids[1]);assert.equal(await revision(),prior);
     await vote(ids[0],s.round,ids[2]);s=await state();assert.equal(s.votes.find(v=>v.id===ids[1]).count,2);
     await admin('skip',{current:s.current.id});assert.equal((await state()).current.item.id,ids[1]);
     await assert.rejects(admin('skip',{current:s.current.id}));await assert.rejects(vote(ids[0],s.round,ids[1]));

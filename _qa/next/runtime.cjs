@@ -16,6 +16,7 @@ const server=http.createServer((req,res)=>{
   if(id)await ctx.addInitScript(id=>localStorage.fixtureUser=id,id);
   await ctx.route('**/*',r=>{
    const url=r.request().url();
+   if(db.radioFixtureEnabled && new URL(url).pathname==='/js/radio-availability.js')return r.fulfill({contentType:'application/javascript',body:'export const radioEnabled=true;'});
    if(url.startsWith('https://cdn.jsdelivr.net/'))return r.fulfill({contentType:'application/javascript',path:path.join(__dirname,'adapter.js')});
    if(url.includes('.supabase.co/storage/v1/object/public/creator-music/')){
       const bytes=fs.readFileSync(path.join(root,'audio/GrassCatsPopM.mp3'));

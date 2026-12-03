@@ -14,6 +14,10 @@ const {owner}=require('./station.cjs');
         fetch:async(_,opts)=>{range=opts.headers.Range;return new Response(bytes,{status:206});},Response,Uint8Array};
     const code=fs.readFileSync('supabase/functions/radio-verify/index.ts','utf8').replace(/^import .*;$/m,'');
     vm.runInNewContext(stripTypeScriptTypes(code),ctx);
+    for(const [origin,status] of [['https://multicata.com',200],['https://unrelated.example',403]]){
+        const preflight=await handler(new Request('http://localhost',{method:'OPTIONS',headers:{Origin:origin}}));
+        assert.equal(preflight.status,status);assert.equal(preflight.headers.get('access-control-allow-origin'),status===200?origin:null);
+    }
     const path=owner+'/11111111-1111-4111-8111-111111111111.wav';
     const request=(file,token='fixture')=>handler(new Request('http://localhost',{method:'POST',
         headers:{Authorization:'Bearer '+token},body:JSON.stringify({path:file})}));

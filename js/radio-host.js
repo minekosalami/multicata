@@ -2,15 +2,16 @@
 import {radioURL} from "./radio-media.js";
 
 export async function station(base, takePlayer) {
+    if (!(await import("./radio-availability.js")).radioEnabled) throw new Error("Radio disabled.");
     if (typeof supabaseClient === "undefined") {
-        for (const src of ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2", new URL("backend.js",base).href]) {
+        for (const src of ["https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2", new URL("backend.js",base).href]) {
             await new Promise((resolve,reject) => {
                 const s=document.createElement("script"); s.onload=resolve; s.onerror=()=>reject(Error("Radio connection unavailable."));
                 s.src=src; document.head.append(s);
             });
         }
     }
-    const client=supabaseClient, watchers=new Set(), session=crypto.randomUUID();
+    const client=supabaseClient, watchers=new Map(), session=crypto.randomUUID();
     const Context=window.AudioContext || window.webkitAudioContext;
     let state, channel, count=null, tuned=false, transport, context, bass, treble, gain;
     let origin=0, playingId=null, timer, notification, request, tracked=false, subscribed=false, message="";
@@ -34,7 +35,7 @@ export async function station(base, takePlayer) {
         bar.hidden=!tuned; volume.value=prefs.volume;
         const item=state?.current?.item;
         title.textContent=message || (item?item.title+" · "+item.artist:"Off air");
-        watchers.forEach(fn=>fn());
+        watchers.forEach((_,fn)=>fn());
     }
     function adjust(settings){
         for(const [key,value] of Object.entries(settings)){
@@ -74,26 +75,42 @@ export async function station(base, takePlayer) {
             if(tuned && current.id===playingId && error.name!=="AbortError"){message="Playback interrupted. Tune in again.";presence(false);emit();}
         });
     }
+    let previewPending=false, failures=0;
     async function refresh(){
-        if(request)return request;
+        if(state?.disabled)return;
+        const preview=![...watchers.values()].includes(true);
+        if(request)return !preview && previewPending ? request.then(refresh) : request;
+        previewPending=preview;
         const sent=performance.now();
         request=(async()=>{
-            const {data,error}=await client.rpc("radio_state");
+            const {data,error}=await client.rpc(preview?"radio_preview":"radio_state");
             if(error)throw error;
-            state=data;origin=Date.parse(data.server_time)-(sent+performance.now())/2;
+            failures=0;state=data;origin=Date.parse(data.server_time)-(sent+performance.now())/2;
+            if(data.disabled){
+                await power(false);
+                clearTimeout(notification);
+                if(channel){const old=channel;channel=null;subscribed=false;tracked=false;await client.removeChannel(old);}
+                return;
+            }
             message=data.recovering?"Station is catching up.":"";sync();
-        })().catch(()=>{message="Station connection unavailable.";}).finally(()=>{
+        })().catch(()=>{failures++;message="Station connection unavailable.";}).finally(()=>{
             request=null;clearTimeout(timer);emit();
-            if(!watchers.size&&!tuned || document.hidden&&!tuned)return;
-            const boundaries=[Date.parse(state?.current?.ends),...(state?.scheduled||[]).filter(x=>x.timing==="exact").map(x=>Date.parse(x.due))].filter(t=>t>now());
+            if(state?.disabled || !watchers.size&&!tuned || document.hidden&&!tuned)return;
+            if(failures>=5)return;
+            const currentEnd=Date.parse(state?.current?.ends);
+            const boundaries=(state?.scheduled||[]).filter(x=>x.timing==="exact").map(x=>Date.parse(x.due)).filter(t=>t>now());
+            // A snapshot can arrive just after its song ended. Recheck promptly
+            // even if the audio ended event was coalesced with this request.
+            if(!message && Number.isFinite(currentEnd))boundaries.push(currentEnd>now()?currentEnd:now()+1000);
             // With Realtime connected, wake for the broadcast boundary; changes arrive by push.
-            const heartbeat=message?6000:subscribed?300000:60000;
-            timer=setTimeout(refresh,Math.max(200,Math.min(heartbeat,...boundaries.map(t=>t-now()+80))));
+            const heartbeat=message?6000*2**Math.max(0,failures-1):subscribed?300000:60000;
+            timer=setTimeout(refresh,failures?heartbeat:Math.max(200,Math.min(heartbeat,...boundaries.map(t=>t-now()+80))));
         });
         return request;
     }
     function wake(){if(document.hidden&&!tuned)return;clearTimeout(notification);notification=setTimeout(refresh,120);}
     function connect(){
+        if(state?.disabled)return;
         if(!channel && client.channel){
             const connection=client.channel("mc-radio-live",{config:{presence:{key:session}}});
             channel=connection;
@@ -115,12 +132,12 @@ export async function station(base, takePlayer) {
         clearTimeout(timer);clearTimeout(notification);
         if(channel){const old=channel;channel=null;subscribed=false;tracked=false;client.removeChannel(old);}
     }
-    function observe(fn){
-        watchers.add(fn);fn();connect();
+    function observe(fn,detailed=true){
+        watchers.set(fn,detailed);fn();connect();
         return ()=>{watchers.delete(fn);release();};
     }
     async function power(on){
-        if(on===tuned)return;
+        if(on===tuned || on && state?.disabled)return;
         if(!on){tuned=false;playingId=null;presence(false);transport?.pause();transport?.removeAttribute("src");transport?.load();
             context?.suspend().catch(()=>{});message="";emit();release();return;}
         if(!transport){
