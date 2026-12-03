@@ -2,10 +2,10 @@ const http=require('node:http'),path=require('node:path'),fs=require('node:fs');
 const root=process.cwd();
 const server=http.createServer((req,res)=>{
  const pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname);
- if(!/^\/(?:index\.html$|(?:html|css|js|audio|images|catssaga|landingimages|secrets)\/[^/]+$)/.test(pathname))return res.writeHead(404).end();
+ if(!/^\/(?:(?:index|404)\.html$|(?:html|css|js|audio|images|catssaga|landingimages|secrets)\/[^/]+$)/.test(pathname))return res.writeHead(404).end();
  const f=path.resolve(root,'.'+pathname);
  if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();
- const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.mp3':'audio/mpeg','.webp':'image/webp','.png':'image/png','.jpeg':'image/jpeg','.jpg':'image/jpeg'};
+ const mime={'.html':'text/html; charset=utf-8','.js':'application/javascript','.css':'text/css','.mp3':'audio/mpeg','.svg':'image/svg+xml','.webp':'image/webp','.png':'image/png','.jpeg':'image/jpeg','.jpg':'image/jpeg'};
  const size=fs.statSync(f).size,range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range || '');
  if(range){const start=Number(range[1]),end=Math.min(Number(range[2]||size-1),size-1);if(start>end)return res.writeHead(416).end();res.writeHead(206,{'content-range':'bytes '+start+'-'+end+'/'+size,'content-length':end-start+1,'content-type':mime[path.extname(f)],'accept-ranges':'bytes'});return fs.createReadStream(f,{start,end}).pipe(res);}
  res.writeHead(200,{'content-type':mime[path.extname(f)],'content-length':size});fs.createReadStream(f).pipe(res);

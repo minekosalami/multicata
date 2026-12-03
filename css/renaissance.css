@@ -361,3 +361,26 @@ body main :is(h1,h2,h3,.username,.record-credit,.post-content){overflow-wrap:any
  .orbit-home .music-station .record-row.music-row>.reaction-bar{grid-area:1/4;padding:0;gap:.2rem}
  .orbit-home .music-station .record-row.music-row:has(.reaction-bar .social-status:not(:empty))>.reaction-bar{grid-column:1/-1;grid-row:2}
 }
+/* Shared treatments for the controls visitors use most. */
+:is(.site-header .site-nav>a,.site-header .site-nav .player-toggle,.member-menu>summary) {border-radius:.45rem}
+.site-header .site-nav>a[aria-current=page] {box-shadow:inset 0 -3px #aa8155,0 2px #0a3031}
+.site-header .site-nav .player-toggle[data-playing=true] {background:#f4db98;box-shadow:inset 0 -3px #a86c49,0 2px #0a3031}
+.portal .home-intro :is(a,button) {padding:.3rem .75rem;border:1px solid #907481;border-radius:.45rem;background:#e4efdd;box-shadow:0 2px #c4ab9b;font:700 .9rem/1.2 Arial,sans-serif;text-decoration:none}
+.portal .home-intro a[href="articles.html"] {background:#f0e1f4}
+.portal .home-intro [data-open-create] {background:#f8d8c4}
+.portal .home-shortcuts a {text-underline-offset:.2em}
+.support-layout form button[type=submit],.support-layout form button:not([type]),#signUpButton,#postButton {min-height:44px;padding:.4rem .85rem;border:1px solid #456959;border-radius:.45rem;background:#cce9d9;color:#214c3e;font:700 .9rem/1.2 Arial,sans-serif;box-shadow:0 2px #456959;cursor:pointer}
+:is(.portal .home-intro,.support-layout form,.crop-actions) button:disabled {opacity:.6;cursor:wait;box-shadow:none}
+.create-choices a {border-radius:.35rem}
+.portal .home-intro {border-inline-start:6px solid #aa83ab}
+.portal .home-shortcuts a {padding:0 .65rem;border:1px solid #bdaab4;border-radius:.4rem;background:#faf1d7}
+.portal .home-shortcuts a:nth-of-type(2n) {background:#eadff1}
+.portal .home-shortcuts a:hover {border-color:#775087}
+.release-source-actions>label,.release-source-actions>details {min-width:0;border-top:4px double #9976a3}
+.release-source-actions>details {background:#e2efe4;border-color:#7ba290}
+.release-source-actions summary {font-weight:700;color:#284c40}
+.crop-tools button {box-shadow:inset 0 1px #fff8f6,0 2px #c5abc9}
+.crop-tools button:active,.portal .home-intro :is(a,button):active {box-shadow:none}
+@media(hover:hover){
+ .portal .home-intro :is(a,button):hover,.crop-tools button:hover,.image-crop button:hover {filter:brightness(1.04)}
+}

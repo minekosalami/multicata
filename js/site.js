@@ -1,3 +1,11 @@
+if (!document.querySelector('link[rel~="icon"]')) {
+    const icon = document.createElement("link");
+    icon.rel = "icon";
+    icon.type = "image/svg+xml";
+    icon.href = new URL("../images/mcata-cat.svg", document.currentScript.src).href;
+    document.head.append(icon);
+}
+
 function suspendPageEffects() {
     document.documentElement.classList.toggle("effects-suspended",document.hidden || Boolean(document.querySelector(".player-page")));
 }

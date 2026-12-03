@@ -415,6 +415,7 @@
             catch(error){status.textContent=communityError(error,"Image upload failed.");}finally{upload.disabled=false;}
         });
         const media=node("details");media.append(node("summary","Add an image"));const imageHint=node("p","Save a draft before adding an image.");imageHint.hidden=Boolean(row);media.append(imageHint,field("Image description",alt),field("Image file",image),upload);
+        window.attachImageCrop?.(image);
         const preview=node("div",null,"writing-preview");preview.hidden=true;
         const paint=button("Preview",()=>{preview.hidden=!preview.hidden;form.classList.toggle("previewing",!preview.hidden);
             paint.textContent=preview.hidden?"Preview":"Back to writing";if(!preview.hidden)refreshPreview();});

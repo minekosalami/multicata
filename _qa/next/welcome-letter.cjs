@@ -11,10 +11,25 @@ const { server, openVisitor } = require('./runtime.cjs');
     const errors = [];
     const open = (id, width, context) => openVisitor(browser, db, errors, id, width, context, { welcome: true });
     const letter = page => page.getByRole('dialog', { name: 'Welcome to MultiCata!' });
+    async function checkCat(image) {
+        await image.evaluate(async icon => {
+            await icon.decode();
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 32;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(icon, 0, 0, 32, 32);
+            const data = ctx.getImageData(8, 8, 16, 16).data;
+            const colors = new Set();
+            for (let i = 0; i < data.length; i += 4) colors.add(`${data[i]},${data[i + 1]},${data[i + 2]}`);
+            if (colors.size < 20) throw Error('The original artwork did not render in the cat crop');
+        });
+    }
     try {
         const desktop = await open(null, 1440);
         await desktop.goto(base + 'index.html');
         await letter(desktop).waitFor();
+        assert.match(await desktop.locator('head link[rel=icon]').getAttribute('href'), /\/images\/mcata-cat\.svg$/);
+        await checkCat(letter(desktop).locator('.welcome-letter-signature img'));
         const creator = letter(desktop).getByRole('link', { name: '@LLiosette' });
         assert.equal(await creator.getAttribute('href'), 'profile.html?user=lliosette');
         await letter(desktop).getByRole('button', { name: 'Close welcome letter' }).click();
@@ -42,6 +57,7 @@ const { server, openVisitor } = require('./runtime.cjs');
                 && dialog.scrollWidth <= dialog.clientWidth;
         });
         assert.ok(layout, 'mobile letter fits its viewport');
+        await checkCat(letter(mobile).locator('.welcome-letter-signature img'));
         await letter(mobile).getByRole('link', { name: 'Create an account' }).click();
         await mobile.waitForURL('**/account.html#signupUsername');
         await mobile.getByRole('button', { name: 'Create Account' }).waitFor();
@@ -61,6 +77,17 @@ const { server, openVisitor } = require('./runtime.cjs');
         const listener = await open(null, 360);
         await listener.goto(base + 'index.html');
         await letter(listener).getByRole('button', { name: 'Explore MultiCata' }).click();
+        await listener.locator('.player-toggle').click();
+        await listener.getByText('Queue · 0', { exact: true }).click();
+        await checkCat(listener.locator('.empty-queue-note img'));
+        await listener.getByRole('button', { name: 'Close player controls' }).click();
+        const firstTrack = listener.locator('.record-row').first();
+        await firstTrack.locator('.music-more summary').click();
+        await firstTrack.getByRole('button', { name: /^Queue / }).click();
+        await listener.locator('.player-toggle').click();
+        await listener.getByText('Queue · 1', { exact: true }).waitFor();
+        assert.equal(await listener.locator('.empty-queue-note img').isVisible(), false);
+        await listener.getByRole('button', { name: 'Close player controls' }).click();
         await listener.getByRole('button', { name: /^Play / }).first().click();
         await listener.waitForFunction(() => document.querySelector('audio')?.currentTime > 0.1);
         await listener.evaluate(() => sessionStorage.removeItem('multicata-welcome-seen'));
@@ -76,6 +103,14 @@ const { server, openVisitor } = require('./runtime.cjs');
         await member.getByRole('link', { name: 'Following' }).waitFor();
         assert.equal(await letter(member).count(), 0);
         assert.equal(await member.evaluate(() => sessionStorage.getItem('multicata-welcome-seen')), null);
+        for (const width of [320, 1440]) {
+            await member.setViewportSize({ width, height: 700 });
+            await member.goto(new URL('/404.html', base).href);
+            await member.getByRole('heading', { name: 'Page not found' }).waitFor();
+            await checkCat(member.locator('main img'));
+            assert.ok(await member.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+            assert.equal(await member.getByRole('link', { name: 'Back to MultiCata' }).getAttribute('href'), '/');
+        }
         assert.deepEqual(errors, []);
         console.log('Welcome letter desktop, mobile, signup, session, opt-out, signed-in and uninterrupted-playback checks passed.');
     } finally {

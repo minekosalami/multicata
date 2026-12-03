@@ -235,8 +235,11 @@
         transport.append(prevButton,nextButton,slowDial());
         queueBox=document.createElement("details");queueLabel=document.createElement("summary");queueItems=document.createElement("ol");
         playNext=document.createElement("button");playNext.textContent="Play next in queue";playNext.onclick=nextSong;
-        queueHint=document.createElement("p");
-        queueHint.textContent="Use Queue beside a track to add it here.";
+        queueHint=document.createElement("p");queueHint.className="empty-queue-note";
+        const cat=document.createElement("img");
+        cat.src=new URL("../images/mcata-cat.svg",scriptBase).href;
+        cat.alt="";cat.loading="lazy";cat.width=36;cat.height=36;
+        queueHint.append(cat,"Use Queue beside a track to add it here.");
         queueBox.append(queueLabel,queueHint,playNext,queueItems);drawQueue();
         const library=document.createElement("a");
         library.href=new URL("../html/favorites.html",source).href;

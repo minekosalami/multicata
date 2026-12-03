@@ -89,6 +89,19 @@ const { server, openVisitor } = require('./runtime.cjs');
 
         const editor = await openVisitor(browser, db, errors, creator, 360);
         await editor.goto(base + 'release-editor.html');
+        await editor.locator('input[name=art]').setInputFiles('images/amanda.jpg');
+        await editor.getByRole('button', { name: 'Crop cover artwork' }).click();
+        const coverCrop = editor.getByRole('dialog', { name: 'Crop image' });
+        await coverCrop.getByRole('slider', { name: 'Zoom' }).press('End');
+        await coverCrop.getByRole('button', { name: 'Use crop' }).click();
+        await coverCrop.waitFor({ state: 'hidden' });
+        const coverSize = await editor.locator('input[name=art]').evaluate(async input => {
+            const bitmap = await createImageBitmap(input.files[0]);
+            const result = [bitmap.width, bitmap.height];
+            bitmap.close();
+            return result;
+        });
+        assert.equal(coverSize[0], coverSize[1]);
         await editor.getByText('Add from my music', { exact: true }).click();
         await editor.getByLabel('Fixture recording 1').check();
         await editor.getByLabel('Fixture recording 2').check();
@@ -109,6 +122,7 @@ const { server, openVisitor } = require('./runtime.cjs');
         await editor.getByRole('button', { name: 'Publish release' }).click();
         await editor.getByRole('heading', { name: 'Upload validation example' }).waitFor();
         assert.equal(await editor.locator('.record-row').count(), 4);
+        assert.equal(Number((await storage()).rows[0].count) - Number(before[0].count), 3);
         assert.deepEqual(errors, []);
         console.log('Guest browsing, post privacy, Following, filter URLs, unread badges and batch preflight passed.');
     } finally {

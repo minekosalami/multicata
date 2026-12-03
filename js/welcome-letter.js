@@ -33,7 +33,7 @@ export async function showWelcomeLetter(auth) {
         <p>Hello!</p>
         <p>If you’re unfamiliar with this website, this message is for you. MultiCata is a website where you can share your art, music, and more in an active community. We are dedicated to human-made art and music. Post albums, collaborate, and do whatever your heart desires. We currently have around twenty accounts (crazy, I know) since we are still in our beta/development stage. Thanks for sticking around while we [you and me!] grow to unimaginable popularity and ultimate success.</p>
         <p>There is no tutorial yet, so please just feel free to explore and meet some members in the Chat or Posts section. Thanks once again, and happy creating!</p>
-        <p class="welcome-letter-signature"><em>– <a href="profile.html?user=lliosette">@LLiosette</a>, creator of MultiCata</em></p>
+        <p class="welcome-letter-signature"><em>– <a href="profile.html?user=lliosette">@LLiosette</a>, creator of MultiCata</em><img src="../images/mcata-cat.svg" width="56" height="56" alt=""></p>
         <label class="welcome-letter-preference"><input type="checkbox"> Don't show this again</label>
         <div class="welcome-letter-actions">
             <button type="button" data-explore>Explore MultiCata</button>
