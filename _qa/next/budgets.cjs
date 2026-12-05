@@ -13,6 +13,16 @@ const {database,asUser,ids}=require('./local-db.cjs');
             assert.equal((await db.query('select count(*)::int n from '+table+' where user_id=$1',[member])).rows[0].n,1);
         }
         const upload=(bucket,name,owner,size)=>db.query('insert into storage.objects(bucket_id,name,owner_id,metadata) values($1,$2,$3,$4)',[bucket,name,owner,{size}]);
+        const artwork=artist+'/community-images/'+artist+'.jpg';
+        const insertArtwork=(tx, metadata)=>tx.query("insert into storage.objects(bucket_id,name,owner_id,metadata) values('media-staging',$1,$2,$3)",[artwork,artist,metadata]);
+        await asUser(db,artist,async tx=>{
+            // Storage rolls this probe back before uploading bytes and finalizing.
+            await tx.exec('savepoint permission_probe');
+            await insertArtwork(tx,{mimetype:'image/jpeg'});
+            await tx.exec('rollback to savepoint permission_probe');
+        });
+        await assert.rejects(asUser(db,artist,tx=>insertArtwork(tx,{size:5242881})),/Image exceeds 5 MiB/);
+        await asUser(db,artist,tx=>insertArtwork(tx,{size:5242880}));
         // Seed a near-full account, preserving the real per-object upload cap.
         for(let n=0;n<20;n++)await upload('creator-music',member+'/part'+n,member,50*1024*1024);
         await upload('post-images',member+'/last.jpg',member,4*1024*1024);

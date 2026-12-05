@@ -119,10 +119,38 @@ const { server, openVisitor } = require('./runtime.cjs');
         await editor.getByText(/Song 4 .*file contents do not match/).waitFor();
         assert.deepEqual((await storage()).rows, before);
         await editor.locator('#songs fieldset').last().locator('input[type=file]').setInputFiles('audio/GrassCatsPopM.mp3');
+        await editor.evaluate(() => {
+            const original = supabaseClient.storage.from.bind(supabaseClient.storage);
+            supabaseClient.storage.from = bucket => {
+                const adapter = original(bucket), upload = adapter.upload.bind(adapter);
+                adapter.upload = (path, ...args) => {
+                    if (bucket === 'media-staging' && path.includes('/community-images/')) {
+                        supabaseClient.storage.from = original;
+                        return Promise.resolve({ error: new Error('database error, code: P0001') });
+                    }
+                    return upload(path, ...args);
+                };
+                return adapter;
+            };
+        });
+        await editor.getByRole('button', { name: 'Publish release' }).click();
+        await editor.getByText(/Cover artwork could not be uploaded. Your draft is saved/).waitFor();
+        assert.deepEqual((await storage()).rows, before);
+        const removeCover = editor.getByRole('button', { name: 'Remove cover artwork' });
+        await removeCover.click();
+        await removeCover.waitFor({ state: 'hidden' });
+        await editor.locator('input[name=art]').setInputFiles('images/amanda.jpg');
         await editor.getByRole('button', { name: 'Publish release' }).click();
         await editor.getByRole('heading', { name: 'Upload validation example' }).waitFor();
         assert.equal(await editor.locator('.record-row').count(), 4);
         assert.equal(Number((await storage()).rows[0].count) - Number(before[0].count), 3);
+        const published = await db.query(`
+            select count(*)::int as tracks_with_cover
+            from public.releases r join public.tracks t on t.release_id=r.id and t.art_path=r.cover
+            join storage.objects o on o.bucket_id='community-images' and o.name=r.cover
+            where r.title='Upload validation example'
+        `);
+        assert.equal(published.rows[0].tracks_with_cover, 4);
         assert.deepEqual(errors, []);
         console.log('Guest browsing, post privacy, Following, filter URLs, unread badges and batch preflight passed.');
     } finally {

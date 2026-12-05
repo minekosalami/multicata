@@ -49,6 +49,7 @@
     const pending=songs.filter(song=>!song.audio_path&&!song.existing&&files[song.id]);
     const bytes=pending.reduce((sum,song)=>sum+files[song.id].size,0);
     el("recording-total").textContent=pending.length?fileSize(bytes)+" to upload across "+pending.length+(pending.length===1?" track.":" tracks."):"";
+    el("remove-cover").hidden=!cover&&!files.cover;
     for(const [i,song] of songs.entries()){
         const row=MC.node("fieldset");row.append(MC.node("legend","Song "+(i+1)));
         for(const [key,label,max] of [["title","Track title",150],["description","Track description",2000],["credits","Credits",1000]]){
@@ -74,7 +75,15 @@
  function populate(x){fields.title.value=x.title||"";fields.description.value=x.description||"";fields.genre.value=x.genre||"";cover=x.cover||null;revision=x.revision||0;songs=x.songs||[];fields.art.value="";render();}
  function run(task){return async event=>{event?.preventDefault();if(busy)return;busy=true;form.inert=true;el("drafts").disabled=true;
     try{await task();}catch(e){status.textContent=e.message||"Could not save. Please try again.";}finally{busy=false;form.inert=false;el("drafts").disabled=false;}};}
- fields.art.onchange=()=>{if(fields.art.files[0])files.cover=fields.art.files[0];};
+ fields.art.onchange=()=>{
+    if(fields.art.files[0])files.cover=fields.art.files[0];
+    el("remove-cover").hidden=!cover&&!files.cover;
+ };
+ el("remove-cover").onclick=()=>{
+    cover=null;delete files.cover;fields.art.value="";
+    el("remove-cover").hidden=true;fields.art.focus();
+    status.textContent="Cover removed from this draft.";
+ };
  fields.files.onchange=()=>{for(const f of selectFiles(fields.files.files)){const s=blank();s.title=f.name.replace(/\.[^.]+$/,"");songs.push(s);files[s.id]=f;}fields.files.value="";render();};
  el("blank").onclick=()=>{songs.push(blank());render();};el("track-filter").oninput=renderSources;
  el("add-existing").onclick=()=>{
@@ -88,7 +97,10 @@
     if(!fields.title.value.trim()||!fields.genre.value||!songs.length||songs.some(s=>!s.title.trim()||(!s.audio_path&&!s.existing&&!files[s.id])))throw Error("Enter the release title, genre and a title and recording for each song.");
     if(songs.length>100)throw Error("Choose up to 100 songs per release.");
     const ready=new Map();
-    if(files.cover)await validateImage(files.cover);
+    if(files.cover){
+        try{await validateImage(files.cover);}
+        catch(error){throw Error("Cover artwork: "+error.message);}
+    }
     for(const [i,song] of songs.entries()){
         if(song.audio_path||song.existing)continue;
         status.textContent="Checking song "+(i+1)+" of "+songs.length+"…";
@@ -99,8 +111,14 @@
         }catch(error){throw Error("Song "+(i+1)+" ("+song.title+"). "+error.message);}
     }
     await saveDraft();
-    if(files.cover){const art=me.id+"/"+crypto.randomUUID()+(files.cover.type==="image/png"?".png":".jpg");await MC.rpc("reserve_release_file",{target:id,bucket_name:"community-images",object_path:art});
-           const upload=await uploadPublicMedia("community-images",art,files.cover,{cacheControl:"86400",contentType:files.cover.type});if(upload.error)throw upload.error;cover=art;delete files.cover;await saveDraft(false);}
+    if(files.cover){
+        const art=me.id+"/"+crypto.randomUUID()+(files.cover.type==="image/png"?".png":".jpg");
+        status.textContent="Uploading cover artwork…";
+        await MC.rpc("reserve_release_file",{target:id,bucket_name:"community-images",object_path:art});
+        const {error}=await uploadPublicMedia("community-images",art,files.cover,{cacheControl:"86400",contentType:files.cover.type});
+        if(error)throw Error(communityError(error,"Cover artwork could not be uploaded. Your draft is saved. Try again or remove the cover to publish the tracks."));
+        cover=art;delete files.cover;await saveDraft(false);
+    }
     for(const [i,s] of songs.entries()){
         const recording=ready.get(s.id);if(!recording)continue;
         const path=me.id+"/"+s.id+"."+recording.extension;
@@ -109,7 +127,7 @@
         const meter=el("upload-progress"),url=SUPABASE_URL+"/storage/v1/object/media-staging/"+stagedMediaPath("creator-music",path);
         meter.hidden=false;meter.value=0;songUploadProgress.set(url,f=>meter.value=f*100);
         try{const {error}=await uploadPublicMedia("creator-music",path,recording.body,{contentType:recording.mime,cacheControl:"86400"});
-            if(error){const retry=await supabaseClient.functions.invoke("media-verify",{body:{bucket:"creator-music",path}});if(retry.error)throw error;}}
+            if(error){const retry=await supabaseClient.functions.invoke("media-verify",{body:{bucket:"creator-music",path}});if(retry.error)throw Error(communityError(error,"Could not upload “"+s.title+"”. Your draft is saved. Try again."));}}
         finally{songUploadProgress.delete(url);meter.hidden=true;}
         s.audio_path=path;s.seconds=recording.seconds;delete files[s.id];await saveDraft(false);
     }
