@@ -105,7 +105,7 @@ const out=process.env.RADIO_QA_DIR||__dirname;
   await a.getByRole('button',{name:'Radio power'}).click();
   const playing=p=>p.waitForFunction(()=>window.metrics.streams.some(m=>!m.paused&&m.currentTime>1));
   await playing(a);await b.goto(url+'index.html');await b.locator('.radio-widget').getByRole('link',{name:'More about mCata Radio'}).click();
-  await b.locator('[data-air].on').waitFor();assert.equal(await b.locator('.site-nav [aria-current=page]').textContent(),'Radio');
+  await b.locator('[data-air].on').waitFor();assert.equal(await b.locator('.site-nav [aria-current=page]').textContent(),'mCata Radio');
   await b.getByRole('button',{name:'Radio power'}).click();await playing(b);
   // A native element can briefly be paused between station entries. Capture the
   // timestamp from the same poll that finds playback, and bound the transition.

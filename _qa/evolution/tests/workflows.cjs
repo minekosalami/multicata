@@ -14,6 +14,7 @@ res.writeHead(200,{'content-type':type,'content-length':fs.statSync(p).size});fs
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--autoplay-policy=no-user-gesture-required']});
 async function localPage(options){
     const page=await browser.newPage(options);
+    await page.addInitScript(()=>sessionStorage.setItem('multicata-welcome-seen','1'));
     await page.context().route('**/*',route=>{
         const url=new URL(route.request().url());
         return url.origin===new URL(base).origin?route.continue():route.abort();
@@ -46,9 +47,9 @@ await page.route('https://cdn.jsdelivr.net/**',r=>r.fulfill({contentType:'applic
 await page.goto(base+'account.html');await page.locator('#email').fill('tester@example.test');await page.locator('#password').fill('example-password');await page.locator('#logInButton').click();
 await page.getByText('Edit Profile',{exact:true}).click();await page.locator('#bio').fill('Test biography');await page.locator('#social_links').fill('https://example.test/artist');
 await page.locator('#profilePictureFile').setInputFiles(path.join(root,'images/nart.jpeg'));await page.locator('#banner_path').setInputFiles(path.join(root,'images/amanda.jpg'));
-await page.locator('#saveProfileButton').click();await page.getByText('Profile saved!',{exact:true}).waitFor();await page.getByText('Publish music',{exact:true}).click();
+await page.locator('#saveProfileButton').click();await page.getByText('Profile saved!',{exact:true}).waitFor();await page.locator('.create-menu summary').click();await page.getByRole('link',{name:'Publish single or EP'}).click();
 await page.locator('[name=title]').fill('Test release');await page.getByLabel('Genre').selectOption('Alternative');
-await page.locator('[name=files]').setInputFiles(path.join(root,'audio/GrassCatsPopM.mp3'));await page.getByLabel('Track title').fill('Test recording');await page.getByLabel('Credits').fill('Test credits');await page.getByRole('button',{name:'Publish release'}).click();
+await page.locator('[name=files]').setInputFiles(path.join(root,'audio/GrassCatsPopM.mp3'));await page.getByLabel('Track title').fill('Test recording');await page.getByLabel('Credits').fill('Test credits');await page.getByRole('button',{name:'Publish single or EP'}).click();
 await page.getByRole('heading',{name:'Test release',exact:true}).waitFor();await page.goto(base+'account.html');await page.locator('#viewProfileButton').click();await page.getByText('Test biography').waitFor();
 await page.getByRole('link',{name:'Test release'}).click();await page.getByRole('link',{name:'Test recording'}).click();await page.getByText('Test credits').waitFor();await page.getByRole('link',{name:'Share in a post'}).click();await page.waitForFunction(()=>document.querySelector('#postTrack')?.selectedOptions[0]?.textContent==='Test recording');
 await page.locator('#postContent').fill('Test update');await page.locator('#postImage').setInputFiles(path.join(root,'images/amanda.jpg'));await page.locator('#postButton').click();await page.locator('.post-content').getByText('Test update').waitFor();await page.locator('.attached-image').waitFor();

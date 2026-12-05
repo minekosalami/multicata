@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-nvsaa3SsNmWu1JawDG13qVFcYjvGNIdEHNXJfkvoKlI='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-n225QcDDZJ+JVAw04r9pBts0+YDpxhwOpW9LGfeaEMI='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
     <meta name="referrer" content="strict-origin-when-cross-origin">
 
     <meta charset="UTF-8">
@@ -223,9 +223,7 @@
             View My Profile
         </a>
 
-        <p><a class="posts-button" href="release-editor.html">Publish music</a> · <a href="settings.html">Settings</a></p>
-        <div class="account-links"><a href="writing.html">Writing</a> · <a href="favorites.html">Favorite Music</a> · <a href="notices.html">Notifications</a> · <a href="inbox.html">Private messages</a></div>
-        <p><a href="support.html">Contact the moderator about abuse or account deletion</a></p>
+        <p><a class="posts-button" href="settings.html">Account settings</a></p>
         <button id="logOutButton">
             Log Out
         </button>
@@ -347,6 +345,14 @@
     let profileLoad = null;
     let editorMode = "profile";
     let currentProfilePictureUrl = null;
+    const signupDestinationKey = "multicata-signup-destination";
+    const accountDestinations = new Map([
+        ["post", "posts.html?compose=post"], ["image", "posts.html?compose=image"],
+        ["article", "writing.html?compose=article"], ["posts", "posts.html"],
+        ["chat", "chat.html"], ["inbox", "inbox.html"], ["following", "following.html"],
+        ["release", "release-editor.html"], ["album", "release-editor.html?mode=album"],
+        ["tracks", "release-editor.html?mode=tracks"], ["my-releases", "my-releases.html"]
+    ]);
 
 
     // ==========================================
@@ -435,7 +441,7 @@
         message.textContent = "Creating your account...";
 
         try {
-            const { error } = await supabaseClient.auth.signUp({
+            const { data, error } = await supabaseClient.auth.signUp({
                 email: email,
                 password: password,
                 options: {
@@ -458,6 +464,14 @@
                 return;
             }
 
+            const next = new URLSearchParams(location.search).get("next");
+            if (data?.user?.id && accountDestinations.has(next)) {
+                try {
+                    localStorage.setItem(signupDestinationKey, JSON.stringify({
+                        account: data.user.id, next, expires: Date.now() + 24 * 60 * 60 * 1000
+                    }));
+                } catch { /* Verification can still return to Account. */ }
+            }
             message.textContent = "Account created! Check your email to verify it.";
         } catch (error) {
             console.error("Account sign-up failed:", error);
@@ -626,18 +640,19 @@
 
     function resumeAccountDestination() {
         const params = new URLSearchParams(location.search);
-        const destinations = new Map([
-            ["post", "posts.html?compose=post"], ["image", "posts.html?compose=image"],
-            ["article", "writing.html?compose=article"], ["posts", "posts.html"],
-            ["chat", "chat.html"], ["inbox", "inbox.html"]
-        ]);
-        const destination = destinations.get(params.get("next"));
+        let destination = accountDestinations.get(params.get("next"));
+        try {
+            const pending = JSON.parse(localStorage.getItem(signupDestinationKey));
+            if (pending && pending.expires <= Date.now()) localStorage.removeItem(signupDestinationKey);
+            else if (pending && activeAccount && pending.account === activeAccount) {
+                localStorage.removeItem(signupDestinationKey);
+                destination ||= accountDestinations.get(pending.next);
+            }
+        } catch { /* Explicit account links still work without storage. */ }
         if (destination) {
             location.replace(destination);
             return;
         }
-        if(params.get("next")==="following"){location.replace("following.html");return;}
-        if(params.get("next")==="release"){location.replace("release-editor.html");return;}
         if(params.get("edit")==="username"||params.get("edit")==="profile")openProfileEditor(params.get("edit"));
         if (params.get("compose") === "music") {
             location.replace("release-editor.html");

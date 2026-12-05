@@ -16,7 +16,7 @@ const {database,ids}=require('../next/local-db.cjs'),{server,openVisitor}=requir
  rec('home '+width,await p.evaluate(()=>({headerMarks:[...document.querySelectorAll('.station>header')].map(n=>getComputedStyle(n,'::before').content),links:[...document.querySelectorAll('.station>header a')].map(a=>({name:a.textContent,height:a.offsetHeight})),overflow:document.documentElement.scrollWidth-innerWidth})));
  rec('interaction order '+width,await p.locator('.portal-grid .station').evaluateAll(stations=>({dom:stations.map(s=>s.id),visual:stations.slice().sort((a,b)=>a.offsetTop-b.offsetTop).map(s=>s.id)})));
  await snap('home');
- await p.locator('.home-shortcuts a[href="characters.html"]').click();
+ await p.locator('.member-menu summary').click();await p.getByRole('link',{name:'Characters',exact:true}).click();
  await p.getByRole('button',{name:'Nart',exact:true}).click();
  await p.locator('#character-info h2').filter({hasText:'Nart'}).waitFor();
  await p.getByRole('button',{name:'Amanda',exact:true}).click();
@@ -26,9 +26,9 @@ const {database,ids}=require('../next/local-db.cjs'),{server,openVisitor}=requir
  const artTab=await popup;await artTab.waitForLoadState();
  assert(await artTab.locator('img').evaluate(img=>img.naturalWidth>0));await artTab.close();
  await p.locator('[data-back-button]').click();
- await p.locator('.site-nav a[href$="inbox.html"]').click();
+ await p.locator('.inbox-menu summary').click();await p.getByRole('link',{name:'Messages',exact:true}).click();
  await p.waitForURL('**/inbox.html');await p.goBack();
- await p.locator('.home-shortcuts a[href="chat.html"]').click();
+ await p.locator('.member-menu summary').click();await p.getByRole('link',{name:'Community Chat',exact:true}).click();
  await p.waitForURL('**/chat.html');await p.goBack();
  await go('posts');await p.locator('#post-filter').selectOption('following');await p.locator('.no-posts').waitFor();rec('following filter '+width,await p.locator('.no-posts').innerText());
  if(stage==='after'){
@@ -40,7 +40,7 @@ const {database,ids}=require('../next/local-db.cjs'),{server,openVisitor}=requir
  await go('index');await p.locator('#music').getByRole('link',{name:'All Music',exact:true}).click();await p.locator('.record-row').first().waitFor();
  await p.locator('.record-credit a').first().click();await p.locator('.profile-page').waitFor();await p.goBack();await p.locator('.record-row').first().waitFor();
  await p.getByRole('button',{name:'Play GrassCats Pop',exact:true}).click();await p.waitForFunction(()=>document.querySelector('audio')?.currentTime>.1);
- await p.locator('.player-panel summary').click();rec('empty queue '+width,await p.locator('.player-panel details').innerText());
+ await p.locator('.player-panel summary').filter({hasText:'Queue · 0'}).click();rec('empty queue '+width,await p.locator('.empty-queue-note').innerText());
  const dial=p.getByRole('slider',{name:'Slow playback speed'});await dial.focus();await dial.press('Home');assert.equal(await dial.getAttribute('aria-valuenow'),'0.50');
  rec('dial '+width,{visibleHelp:await p.locator('.slow-control').innerText(),tooltip:await dial.getAttribute('title')});
  await snap('player');await p.keyboard.press('Escape');

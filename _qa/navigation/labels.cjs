@@ -36,18 +36,20 @@ const {server, openVisitor} = require('../next/runtime.cjs');
                 if (['My articles & drafts','All Music','All Posts','All Articles'].includes(heading)) assert(info.title.includes(heading));
                 assert(await page.locator('audio').evaluate(a => a === window.listenCheck.audio && !a.paused && a.currentSrc === window.listenCheck.src));
             }
-            await follow('All Music','music.html','All Music');
-            await follow('Home','index.html','MultiCata');
-            await follow('All Articles','articles.html','All Articles');
+            await follow('Music','music.html','All Music');
+            await follow('Multi-Cata home','index.html','MultiCata');
+            await follow('Articles','articles.html','All Articles');
             await follow('Write an article','writing.html','My articles & drafts');
-            await follow('All Articles','articles.html','All Articles');
-            await follow('Home','index.html','MultiCata');
-            await follow('All Posts','posts.html','All Posts');
+            await follow('Articles','articles.html','All Articles');
+            await follow('Multi-Cata home','index.html','MultiCata');
+            await follow('Posts','posts.html','All Posts');
+            await view.locator('.inbox-menu summary').click();
             await follow('Messages','inbox.html','Private messages');
             await follow('Account','account.html','Account');
-            await view.locator('.account-links a[href="writing.html"]').click();
+            await view.locator('.create-menu summary').click();
+            await view.getByRole('link',{name:'My articles & drafts',exact:true}).click();
             await view.getByRole('heading',{name:'My articles & drafts',exact:true}).waitFor();
-            await view.getByText('Menu',{exact:true}).click();
+            await follow('Music','music.html','All Music');
             await follow('Favorite Music','favorites.html','Favorite Music');
             const result = await page.locator('audio').evaluate(a => ({
                 advanced:a.currentTime - window.listenCheck.time, events:window.listenCheck.events

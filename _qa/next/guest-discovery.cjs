@@ -37,14 +37,17 @@ const { server, openVisitor } = require('./runtime.cjs');
             assert.equal(await guest.locator('.record-list .record-row').count(), 3);
             assert.ok(await guest.locator('#posts').isHidden());
             assert.ok(await guest.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
-            await guest.locator('[data-open-create]').click();
-            await guest.getByRole('link', { name: 'Publish music' }).waitFor();
+            await guest.locator('.create-menu summary').click();
+            await guest.getByRole('link', { name: 'Publish single or EP' }).waitFor();
+            const menu = await guest.locator('.create-choices').boundingBox();
+            assert.ok(menu.x >= 0 && menu.x + menu.width <= width);
+            assert.match(await guest.getByRole('link', { name: 'Create album' }).getAttribute('href'), /release-editor\.html\?mode=album$/);
             await guest.keyboard.press('Escape');
             if (width === 360) {
                 await guest.locator('[data-library=home]').getByRole('button', { name: /^Play / }).first().click();
                 await guest.waitForFunction(() => document.querySelector('audio')?.currentTime > 0.1);
                 const startedAt = await guest.locator('audio').evaluate(audio => audio.currentTime);
-                await guest.getByRole('link', { name: 'Search', exact: true }).click();
+                await guest.getByRole('link', { name: 'Search MultiCata', exact: true }).click();
                 const frame = guest.frameLocator('.player-page');
                 await frame.locator('[name=q]').fill('Fixture');
                 await guest.waitForURL(/search\.html\?q=Fixture/);
@@ -55,6 +58,13 @@ const { server, openVisitor } = require('./runtime.cjs');
             assert.equal(await guest.getByText('Disposable studio update').count(), 0);
             await guest.goto(base + 'creators.html');
             await guest.getByRole('link', { name: /@creator/ }).waitFor();
+            await guest.goto(base + 'articles.html');
+            await guest.getByRole('link', { name: 'Saved', exact: true }).click();
+            await guest.getByRole('heading', { name: 'Saved articles' }).waitFor();
+            await guest.getByText('No saved articles on this device.').waitFor();
+            await guest.goto(base + 'chat.html');
+            await guest.getByRole('heading', { name: 'Community Chat' }).waitFor();
+            assert.ok(await guest.getByRole('button', { name: 'Send', exact: true }).isHidden());
             await guest.goto(base + 'search.html?q=studio&section=Posts');
             await guest.getByText('Shared studio note', { exact: true }).waitFor();
             assert.equal(await guest.getByText('Disposable studio update').count(), 0);
@@ -69,7 +79,13 @@ const { server, openVisitor } = require('./runtime.cjs');
         await member.waitForURL(/q=Fixture\+recording\+2/);
         await member.reload();
         assert.equal(await member.locator('[name=q]').inputValue(), 'Fixture recording 2');
+        await member.locator('.inbox-menu summary[data-unread]').waitFor();
+        assert.equal(await member.locator('.inbox-menu summary').getAttribute('aria-label'), 'Inbox, unread activity');
+        await member.locator('.inbox-menu summary').click();
         await member.getByRole('link', { name: 'Messages (1)', exact: true }).waitFor();
+        await member.keyboard.press('Escape');
+        await member.locator('.member-menu summary').click();
+        assert.equal(await member.getByRole('link', { name: 'Moderation', exact: true }).count(), 0);
         await member.getByRole('link', { name: 'Following', exact: true }).click();
         await member.getByText('Shared studio note', { exact: true }).waitFor();
         assert.equal(await member.getByText('Other studio note').count(), 0);
@@ -88,6 +104,12 @@ const { server, openVisitor } = require('./runtime.cjs');
         await guest.getByText('Link copied', { exact: true }).or(guest.getByRole('textbox', { name: 'Track link at current time' })).waitFor();
 
         const editor = await openVisitor(browser, db, errors, creator, 360);
+        await editor.goto(base + 'profile.html?id=' + creator);
+        await editor.getByText('Choose featured track', { exact: true }).click();
+        await editor.getByLabel('Your published tracks').selectOption(other);
+        await editor.getByRole('button', { name: 'Save featured track' }).click();
+        await editor.getByText('Featured track saved.').waitFor();
+        assert.equal((await db.query('select track from featured_tracks where creator=$1',[creator])).rows[0].track,other);
         await editor.goto(base + 'release-editor.html');
         await editor.locator('input[name=art]').setInputFiles('images/amanda.jpg');
         await editor.getByRole('button', { name: 'Crop cover artwork' }).click();
@@ -151,8 +173,95 @@ const { server, openVisitor } = require('./runtime.cjs');
             where r.title='Upload validation example'
         `);
         assert.equal(published.rows[0].tracks_with_cover, 4);
+        await editor.goto(base+'my-releases.html');
+        await editor.getByRole('heading',{name:'My releases & drafts'}).waitFor();
+        await editor.getByRole('link',{name:'Edit Upload validation example'}).waitFor();
+
+        const oldSingle = 'cc49d54f-7171-45b4-a155-3d03719e217d';
+        await asUser(db, creator, tx => tx.query('select publish_release($1,0,$2,$3)', [oldSingle,
+            { title: 'A published single', genre: 'Other' }, [{ id: other, title: 'Fixture recording 3' }]]));
+        await editor.goto(base + 'index.html');
+        await editor.locator('.create-menu summary').click();
+        await editor.getByRole('link', { name: 'Create album' }).click();
+        await editor.getByRole('heading', { name: 'Create album' }).waitFor();
+        assert.ok(await editor.getByLabel('Album title').isHidden());
+        await editor.getByText('Use existing songs', { exact: true }).click();
+        await editor.getByLabel('Find my tracks').fill('recording 3');
+        await editor.getByRole('checkbox', { name: 'Fixture recording 3', exact: true }).check();
+        await editor.getByRole('button', { name: 'Add selected songs' }).click();
+        await editor.getByLabel('Album title').fill('Small Album');
+        await editor.getByLabel('Genre').selectOption('Other');
+        await editor.getByRole('button', { name: 'Publish album' }).click();
+        await editor.getByText('Add at least two songs to create an album.').waitFor();
+        await editor.locator('input[name=files]').setInputFiles({ name: 'New album song.mp3', mimeType: 'audio/mpeg', buffer: readFileSync('audio/GrassCatsPopM.mp3') });
+        await editor.getByRole('button', { name: 'Move up' }).last().click();
+        await editor.getByRole('button', { name: 'Publish album' }).click();
+        await editor.getByRole('heading', { name: 'Small Album' }).waitFor();
+        assert.deepEqual(await editor.locator('.record-name').allTextContents(), ['New album song','Fixture recording 3']);
+        const albumId = new URL(editor.url()).searchParams.get('id');
+        await db.query(`insert into articles(author,title,body,published) values
+            ($1,'Album recording notes',repeat('Recording details. ',8)||$2,true),
+            ($1,'Other recording notes',repeat('Recording notes. ',8)||$3,true)`,
+        [creator, `[track:${other}]`, `[track:${listener}]`]);
+        await editor.getByRole('link', { name: 'Release liner notes' }).click();
+        await editor.getByRole('heading', { name: 'Release liner notes' }).waitFor();
+        await editor.getByRole('link', { name: 'Album recording notes' }).waitFor();
+        assert.equal(await editor.getByRole('link', { name: 'Other recording notes' }).count(), 0);
+        assert.equal(await editor.locator('form.article-views').count(), 0);
+        await guest.goto(base + 'articles.html?track=' + listener);
+        await guest.getByRole('heading', { name: 'Track liner notes' }).waitFor();
+        await guest.getByRole('link', { name: 'Other recording notes' }).waitFor();
+        assert.equal(await guest.getByRole('link', { name: 'Album recording notes' }).count(), 0);
+        await assert.rejects(asUser(db, creator, tx => tx.query('select publish_release(gen_random_uuid(),0,$1,$2)', [
+            { title: 'Other Album', genre: 'Other', release_format: 'Album' },
+            [{ id: other, title: 'Fixture recording 3' }, { id: listener, title: 'Fixture recording 1' }]
+        ])), /already part of another release/);
+        await editor.goto(base + 'release.html?id=' + oldSingle);
+        await editor.waitForURL('**/track.html?id='+other);
+        const cards = await asUser(db, null, tx => tx.query("select kind,id,title,classification from discover(section=>'Recent',take=>50)"));
+        assert.deepEqual(cards.rows.filter(row=>row.id===albumId),[{kind:'Release',id:albumId,title:'Small Album',classification:'Album'}]);
+        assert.ok(!cards.rows.some(row=>['New album song','Fixture recording 3','A published single'].includes(row.title)));
+        await editor.goto(base + 'music.html');
+        await editor.getByRole('link', { name: /Small Album/ }).waitFor();
+        assert.equal(await editor.getByText('New album song', {exact:true}).count(),0);
+        assert.ok(await editor.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+        await editor.goto(base+'search.html?section=Music&type=Album');
+        await editor.getByRole('link',{name:/Small Album/}).waitFor();
+        assert.equal(await editor.locator('#results a[href^="track.html"]').count(),0);
+        await editor.locator('[name=section]').selectOption('Posts');
+        assert.ok(await editor.locator('#music-search-filters').isHidden());
+
+        await editor.goto(base + 'release-editor.html?mode=album');
+        await editor.locator('input[name=files]').setInputFiles('audio/GrassCatsPopM.mp3');
+        await editor.getByLabel('Album title').fill('Draft on another device');
+        await editor.locator('input[name=art]').setInputFiles('images/amanda.jpg');
+        await editor.getByRole('button',{name:'Save draft'}).click();
+        await editor.getByText(/Draft saved/).waitFor();
+        const fresh = await openVisitor(browser, db, errors, creator, 360);
+        await fresh.goto(base+'my-releases.html');
+        await fresh.getByRole('link',{name:'Draft on another device'}).click();
+        await fresh.getByText(/Reselect files.*Cover artwork/).waitFor();
+        assert.equal(await fresh.getByLabel('Album title').inputValue(),'Draft on another device');
+        await fresh.getByRole('button',{name:'Save draft'}).click();
+        await fresh.getByText(/Draft saved/).waitFor();
+        await fresh.reload();
+        await fresh.getByText(/Reselect files.*Cover artwork/).waitFor();
+        await fresh.context().close();
+        await member.goto(base+'my-releases.html');
+        await member.getByText('No release drafts yet.').waitFor();
+        assert.equal(await member.getByRole('link',{name:'Draft on another device'}).count(),0);
+
+        await guest.goto(base + 'release-editor.html?mode=album');
+        assert.equal(await guest.getByRole('link', { name: 'Sign in to create an album' }).getAttribute('href'), 'account.html?next=album');
+        await editor.setViewportSize({width:1440,height:900});
+        await editor.goto(base + 'release-editor.html?mode=album');
+        await editor.getByText('Use existing songs', {exact:true}).waitFor();
+        assert.ok(await editor.locator('.release-source-actions').evaluate(node => {
+            const [upload,existing]=node.children;
+            return upload.offsetTop===existing.offsetTop && document.documentElement.scrollWidth<=innerWidth+1;
+        }));
         assert.deepEqual(errors, []);
-        console.log('Guest browsing, post privacy, Following, filter URLs, unread badges and batch preflight passed.');
+        console.log('Guest checks passed. Created an album using a published single and a new upload, preserved the old link, and verified one Recent Music card.');
     } finally {
         await browser.close();
         server.close();

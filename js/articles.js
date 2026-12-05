@@ -61,62 +61,89 @@
     }
     async function listing(root){
         const preview=root.hasAttribute("data-preview"),limit=preview?2:12;
-        const featured = !preview && new URLSearchParams(location.search).get("view") === "featured";
-        let moderator = false;
-        if (!preview) {
-            const heading = featured ? "Featured articles" : "All Articles";
-            document.querySelector(".folio-head h1").textContent = heading;
-            document.title = heading + " - Multi-Cata";
-            document.querySelector(featured ? "[data-featured-link]" : "[data-all-link]").setAttribute("aria-current", "page");
-            {
-                const user = await viewer();
-                if (user) {
-                    const {data} = await table("article_moderators").select("member").eq("member",user.id).maybeSingle();
-                    moderator = Boolean(data);
-                }
-            }
-        }
         const params=new URLSearchParams(location.search);
+        const featured=!preview&&params.get("view")==="featured";
+        const saved=!preview&&params.get("view")==="saved";
+        const notes=!preview&&(params.has("release")||params.has("track"));
+        let moderator=false, user=null;
         if(!preview){
-            const filters=node("form",null,"article-views");
-            for(const [key,label] of [["q","Search title, author or text"],["topic","Topic"],["series","Series"]]){
-                const input=node("input");input.name=key;input.value=params.get(key)||"";const wrap=node("label",label);wrap.append(input);filters.append(wrap);
+            const heading=saved?"Saved articles":notes?(params.has("release")?"Release liner notes":"Track liner notes"):featured?"Featured articles":"All Articles";
+            document.querySelector(".folio-head h1").textContent=heading;
+            document.title=heading+" · MultiCata";
+            if(!notes)document.querySelector(saved?"[data-saved-link]":featured?"[data-featured-link]":"[data-all-link]").setAttribute("aria-current","page");
+            user=await viewer();
+            if(saved){
+                const account=user?.id||"guest";
+                const items=node("div",null,"article-list");
+                root.append(items);
+                items.setAttribute("aria-live","polite");
+                async function showSaved(){
+                    items.textContent="Loading saved articles…";
+                    try{
+                        const entries=node("ul");
+                        function add(row){const li=node("li");li.append(link(row.title,url(row.id)));entries.append(li);}
+                        if(user){
+                            await importBookmarks(account);
+                            for(let start=0;;start+=50){
+                                const rows=await MC.rpc("saved_articles",{start_at:start});
+                                for(const row of rows)add(row);
+                                if(rows.length<50)break;
+                            }
+                        }else{
+                            const ids=deviceBookmarks(account);
+                            for(let start=0;start<ids.length;start+=50){
+                                const rows=await query(table("articles").select("id,title").eq("published",true).in("id",ids.slice(start,start+50)));
+                                for(const row of rows)add(row);
+                            }
+                        }
+                        items.replaceChildren(entries.children.length?entries:user?"No saved articles yet.":"No saved articles on this device.");
+                    }catch{items.replaceChildren(button("Try loading saved articles again",showSaved));}
+                }
+                await showSaved();return;
             }
-            const sort=node("select");sort.name="sort";sort.setAttribute("aria-label","Sort articles");
-            for(const [v,t] of [["new","Newest"],["liked","Most liked"],["following","Following"]])sort.add(new Option(t,v));
-            sort.value=params.get("sort")||"new";filters.append(sort,node("button","Search"));
-            for(const key of ["view","writer"]){if(params.has(key)){const input=node("input");input.type="hidden";input.name=key;input.value=params.get(key);filters.append(input);}}
-            filters.onsubmit=e=>{e.preventDefault();const href="articles.html?"+new URLSearchParams(new FormData(filters));
-                if(!window.multiCataPlayer?.navigate(new URL(href,location.href).href))location.assign(href);};
-            if(params.has("release"))root.append(node("h2","Release liner notes"));
-            root.append(filters);
-            const saved=node("details"),items=node("div");saved.append(node("summary","Saved for later"),items);root.append(saved);
-            const account=(await viewer())?.id||"guest";
-            let listRequest=0;
-            saved.ontoggle=async()=>{
-                const request=++listRequest;
-                if(!saved.open)return;
-                items.textContent="Loading saved articles…";
-                try{
-                    const entries=node("ul");
-                    if(account==="guest"){
-                        const ids=deviceBookmarks(account);
-                        for(let start=0;start<ids.length;start+=50){
-                            const rows=await query(table("articles").select("id,title").eq("published",true).in("id",ids.slice(start,start+50)));
-                            for(const row of rows)add(row);
-                        }
-                    }else{
-                        await importBookmarks(account);
-                        for(let start=0;;start+=50){
-                            const rows=await MC.rpc("saved_articles",{start_at:start});
-                            for(const row of rows)add(row);
-                            if(rows.length<50 || request!==listRequest)break;
-                        }
-                    }
-                    function add(row){const li=node("li");li.append(link(row.title,url(row.id)));entries.append(li);}
-                    if(request===listRequest)items.replaceChildren(entries.children.length?entries:account==="guest"?"No saved articles on this device.":"No saved articles yet.");
-                }catch{if(request===listRequest)items.textContent="Could not load saved articles. Reopen to try again.";}
-            };
+            if(user){
+                const {data}=await table("article_moderators").select("member").eq("member",user.id).maybeSingle();
+                moderator=Boolean(data);
+            }
+            if(!notes){
+                const filters=node("form",null,"article-views article-search");
+                const primary=node("div",null,"search-primary"),advanced=node("details",null,"search-options");
+                const fields=node("div",null,"search-fields");
+                const following=params.get("from")==="following"||params.get("sort")==="following";
+                const active=Boolean(params.get("topic")||params.get("series")||params.get("sort")==="liked"||(user&&following));
+                advanced.append(node("summary",active?"Filters applied":"Filters"),fields);
+                advanced.open=active;
+                for(const [key,label] of [["q","Search title, author or text"],["topic","Topic"],["series","Series"]]){
+                    const input=node("input"),wrap=node("label",label);
+                    input.name=key;input.value=params.get(key)||"";input.maxLength=key==="q"?160:80;
+                    if(key==="q")input.type="search";
+                    wrap.append(input);(key==="q"?primary:fields).append(wrap);
+                }
+                const sort=node("select");sort.name="sort";sort.setAttribute("aria-label","Sort articles");
+                sort.add(new Option("Newest","new"));sort.add(new Option("Most liked","liked"));
+                sort.value=params.get("sort")==="liked"?"liked":"new";
+                const order=node("label","Sort by");order.append(sort);fields.append(order);
+                if(user){
+                    const wrap=node("label"),input=node("input");input.type="checkbox";input.name="from";input.value="following";
+                    input.checked=following;wrap.className="filter-check";
+                    wrap.append(input,"From creators you follow");fields.append(wrap);
+                }
+                primary.append(node("button","Search articles"));
+                if(params.get("q")||params.get("writer")||active)
+                    primary.append(link("Clear filters",featured?"articles.html?view=featured":"articles.html"));
+                filters.append(primary,advanced);
+                for(const key of ["view","writer"])if(params.has(key)){
+                    const input=node("input");input.type="hidden";input.name=key;input.value=params.get(key);filters.append(input);
+                }
+                filters.onsubmit=event=>{
+                    event.preventDefault();
+                    const href=new URL("articles.html",location.href);
+                    for(const [key,value] of new FormData(filters))
+                        if(value.trim()&&(key!=="sort"||value!=="new"))href.searchParams.set(key,value.trim());
+                    if(!window.multiCataPlayer?.navigate(href.href))location.assign(href.href);
+                };
+                root.append(filters);
+            }
             if(moderator){
                 const reports=node("details"),entries=node("div");reports.append(node("summary","Article and reply reports"),entries);root.append(reports);
                 reports.ontoggle=async()=>{
@@ -144,6 +171,7 @@
         }
         let start=0;
         const list=node("div",null,"article-list"),status=feedback(),more=button("Load more articles",load);
+        more.hidden=preview;
         root.append(list,status,more);
         async function load(){
             more.disabled=true;status.textContent="Loading articles…";
@@ -151,7 +179,7 @@
                 let rows;
                 if (preview) rows = await MC.rpc("home_articles");
                 else {
-                    rows=params.has("release")?await MC.rpc("release_liner_notes",{recording:params.get("release"),start_at:start}):await MC.rpc("browse_articles",{search_text:params.get("q")||"",selected_topic:params.get("topic")||"",selected_series:params.get("series")||"",writer:params.get("writer")||null,following_only:params.get("sort")==="following",featured_only:featured,most_liked:params.get("sort")==="liked",start_at:start});
+                    rows=params.has("release")?await MC.rpc("release_liner_notes",{recording:params.get("release"),start_at:start}):await MC.rpc("browse_articles",{search_text:params.has("track")?"[track:"+params.get("track")+"]":params.get("q")||"",selected_topic:params.get("topic")||"",selected_series:params.get("series")||"",writer:params.get("writer")||null,following_only:Boolean(user&&(params.get("from")==="following"||params.get("sort")==="following")),featured_only:featured,most_liked:params.get("sort")==="liked",start_at:start});
                 }
                 const batch=document.createDocumentFragment(),names=new Map();
                 if(!preview && rows.length){
@@ -194,9 +222,11 @@
                 list.append(batch);
                 more.textContent="Load more articles";
                 if (!rows.length && !start) {
-                    if (["q","topic","series","writer","sort","release"].some(k=>params.get(k))) list.append(node("p","No matching articles."));
+                    if(notes)list.append(node("p","No liner notes yet."));
+                    else if (["q","topic","series","writer","sort","from"].some(k=>params.get(k))) list.append(node("p","No matching articles."));
                     else if (featured) list.append(node("p","No featured articles yet."));
-                    else list.append(node("h3","Articles"),link("Write your articles here!","writing.html"));
+                    else if(preview)list.append(node("p","No articles yet."));
+                    else list.append(node("h3","Articles"),node("p","Write your articles here!"));
                 }
                 start+=Math.min(rows.length,limit);more.hidden=preview||rows.length<=limit;status.textContent="";
             }catch{status.textContent="Articles could not be loaded.";more.textContent="Try loading articles again";more.hidden=false;}

@@ -48,7 +48,7 @@ const {server,openVisitor}=require('./runtime.cjs');
   logged('Following feed, post/track comments, two favorites, shuffle, Next/Previous, persistent playback, paused refresh and favorite removal passed.');
   await goto(artist,'index.html');
   await artist.locator('.create-menu > summary').click();
-  await artist.getByRole('link',{name:'Publish music'}).click();
+  await artist.getByRole('link',{name:'Publish single or EP'}).click();
   const publisher=artist.locator('#release-form');
   await publisher.getByLabel('Release title').fill('Fixture release');await publisher.getByLabel('Genre').selectOption('Other');await publisher.getByRole('button',{name:'Add Song',exact:true}).click();await publisher.getByLabel('Track title').fill('Fixture upload');
   await publisher.getByLabel('Shared cover artwork').setInputFiles('images/amanda.jpg');
@@ -64,12 +64,12 @@ const {server,openVisitor}=require('./runtime.cjs');
   try {
     fs.truncateSync(song,cap+1);
     await publisher.locator('fieldset input[type=file]').setInputFiles(song);
-    await act(artist,'Publish release').click();
+    await act(artist,'Publish single or EP').click();
     await artist.getByText('Choose a song that is 50 MB or smaller.').waitFor();
     assert.deepEqual((await storedObjects()).rows,beforeUpload.rows);
     fs.truncateSync(song,cap);
     await publisher.locator('fieldset input[type=file]').setInputFiles(song);
-    await act(artist,'Publish release').click();
+    await act(artist,'Publish single or EP').click();
     await artist.getByRole('heading',{name:'Fixture release',exact:true}).waitFor();
     await act(artist,'Play Fixture upload').waitFor();
     const rotation=await db.query("select a.seconds=t.duration_seconds as matching from tracks t join mc_radio.assets a on a.music=t.id and a.approved where t.title='Fixture upload'");
@@ -97,7 +97,7 @@ const {server,openVisitor}=require('./runtime.cjs');
    ]){
     await goto(p,url);if(name==="profile")await p.getByText("View replies (1)",{exact:true}).first().click();await p.locator(ready).first().waitFor({state:name==='inbox'?'attached':'visible'});
     if(name==='posts'){await p.locator('.post summary').first().click();await p.locator('.comment').first().waitFor();}
-    if(name==='upload')await p.getByText('Publish music',{exact:true}).click();
+    if(name==='upload'){await p.locator('.create-menu summary').click();await p.getByRole('link',{name:'Publish single or EP'}).click();}
     if(name==='profile'){
        await snap(p,'profile-top-'+width);
        await p.locator('.discussion').first().scrollIntoViewIfNeeded();
@@ -106,18 +106,19 @@ const {server,openVisitor}=require('./runtime.cjs');
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow at '+width);
    }
    await goto(p,'music.html');await p.locator('.record-row').first().waitFor();
-   const sort=p.getByRole('combobox',{name:'Sort music'});await sort.focus();await p.keyboard.press('End');await p.keyboard.press('Enter');
+   const sort=p.getByRole('combobox',{name:'Show music'});await sort.focus();await p.keyboard.press('End');await p.keyboard.press('Enter');
    await p.locator('.record-row').first().waitFor();
    const row=p.locator('.record-row').first();if(width===360)await row.getByRole('button',{name:/^Queue /}).tap();else await row.getByRole('button',{name:/^Queue /}).click();
-   await p.locator('.player-toggle').click();await p.locator('.player-panel summary').click();await snap(p,'player-'+width);
+   await p.locator('.player-toggle').click();await p.locator('.player-panel summary').filter({hasText:'Queue ·'}).click();await snap(p,'player-'+width);
    await p.locator('.player-panel li button').first().click();await p.keyboard.press('Escape');assert(await p.locator('.player-panel').isHidden());
    await p.close();
   }
   await goto(listener,'index.html');
+  await listener.locator('.inbox-menu summary').click();
   const notices=listener.getByRole('link',{name:/^Notifications/});await notices.focus();await listener.keyboard.press('Enter');await listener.getByText('@creator replied').waitFor();
   await goto(listener,'music.html');const buttons=listener.locator('.record-row').getByRole('button',{name:/^Queue /});
   await buttons.nth(0).click();await buttons.nth(1).click();await listener.locator('.player-toggle').click();
-  await listener.locator('.player-panel summary').click();const second=await listener.locator('.player-panel li>span').nth(1).innerText();
+  await listener.locator('.player-panel summary').filter({hasText:'Queue ·'}).click();const second=await listener.locator('.player-panel li>span').nth(1).innerText();
   await listener.getByRole('button',{name:/earlier$/}).first().click();assert.equal(await listener.locator('.player-panel li>span').first().innerText(),second);
   logged('Keyboard opened the menu and reached notifications. The second upcoming recording moved into first position.');
   await goto(artist,'profile.html?id='+b);await act(artist,'Remove').first().click();await fillDialog(artist);await artist.getByText('No guestbook entries yet.').waitFor();

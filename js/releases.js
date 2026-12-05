@@ -5,11 +5,41 @@ function releaseCard(row){
  card.append(MC.node("strong",row.title||"Untitled"),MC.node("small",[row.kind==="Song"?"Song":row.classification||row.kind,row.artist&&"@"+row.artist].filter(Boolean).join(" · ")));return card;
 }
 (async()=>{
+ const library=document.querySelector("[data-my-releases] .station");
+ if(library){
+    const status=library.querySelector("[role=status]"),user=await MC.viewer();
+    if(!user){status.replaceChildren(MC.link("Sign in to view your releases and drafts","account.html?next=my-releases"));return;}
+    status.textContent="";
+    for(const draft of [true,false]){
+        const section=MC.node("section",null,"creator-release-list"),list=MC.node("ul");
+        section.append(MC.node("h2",draft?"Drafts":"Published releases"),list);library.append(section);
+        let offset=0;
+        const more=MC.button("Load more",load),message=MC.node("p");message.setAttribute("role","status");section.append(message,more);
+        async function load(){
+            more.disabled=true;
+            const query=draft?supabaseClient.from("creator_drafts").select("id,content").eq("kind","release").eq("owner",user.id).order("updated_at",{ascending:false}):
+                supabaseClient.from("release_cards").select("id,title,classification").eq("creator",user.id).order("published_at",{ascending:false});
+            const {data,error}=await query.order("id").range(offset,offset+12);
+            if(error){more.textContent="Try again";message.textContent="Could not load this list.";more.disabled=false;return;}
+            for(const row of data.slice(0,12)){
+                const name=draft?row.content.title||"Untitled release":row.title;
+                const item=MC.node("li"),link=MC.link(name,draft?"release-editor.html?draft="+row.id:"release.html?id="+row.id);
+                item.append(link);
+                if(!draft){const edit=MC.link("Edit","release-editor.html?edit="+row.id);edit.setAttribute("aria-label","Edit "+name);item.append(edit);}
+                list.append(item);
+            }
+            offset+=Math.min(12,data.length);more.hidden=data.length<=12;more.textContent="Load more";more.disabled=false;
+            message.textContent=offset?"":draft?"No release drafts yet.":"No published releases yet.";
+        }
+        await load();
+    }
+    return;
+ }
  const root=document.querySelector("#release"),search=document.querySelector("#global-search");
  if(search){
     const out=document.querySelector("#results"),more=document.querySelector("#more"),status=document.querySelector("main [role=status]");
     let turn=0,timer,offset=0;
-    const fields=search.elements;
+    const fields=search.elements,musicFilters=document.querySelector("#music-search-filters");
     const filters=["q","section","genre","type"];
     const defaults={q:"",section:"All",genre:"",type:""};
     function restore(){
@@ -33,11 +63,18 @@ function releaseCard(row){
         }
     }
     restore();
+    function showMusicFilters(){
+        const show=["All","Music"].includes(fields.section.value);
+        fields.genre.disabled=fields.type.disabled=musicFilters.hidden=!show;
+        return show;
+    }
     async function load(reset){const token=++turn;if(reset){offset=0;out.replaceChildren();}more.disabled=true;
-      const f=search.elements,musical=["All","Music"].includes(f.section.value);f.genre.disabled=f.type.disabled=!musical;if(reset)save();try{const rows=await MC.rpc("discover",{query_text:f.q.value.trim(),section:f.section.value,category:musical?f.genre.value:"",format:musical?f.type.value:"",start_at:offset,take:17});
+      const musical=showMusicFilters(),format=musical?fields.type.value:"";
+      const section=format==="Single"?"Tracks":format?"Releases":fields.section.value;
+      if(reset)save();try{const rows=await MC.rpc("discover",{query_text:fields.q.value.trim(),section,category:musical?fields.genre.value:"",format,start_at:offset,take:17});
         if(token!==turn)return;out.append(...rows.slice(0,16).map(releaseCard));offset+=Math.min(16,rows.length);more.hidden=rows.length<=16;status.textContent=offset?"":"No matches.";
       }catch{if(token===turn)status.textContent="Search unavailable. Try again.";}finally{if(token===turn)more.disabled=false;}}
-    function change(){turn++;clearTimeout(timer);timer=setTimeout(()=>load(true),250);}
+    function change(){showMusicFilters();turn++;clearTimeout(timer);timer=setTimeout(()=>load(true),250);}
     search.oninput=change;search.onsubmit=e=>{e.preventDefault();clearTimeout(timer);load(true);};more.onclick=()=>load(false);await load(true);return;
  }
  const listing=document.querySelector("[data-discovery]");
@@ -64,7 +101,11 @@ function releaseCard(row){
  }
  if(!root)return;
  const id=new URLSearchParams(location.search).get("id");
- const result=await supabaseClient.from("release_cards").select("*").eq("id",id).maybeSingle();if(!result.data){root.querySelector("p").textContent="Release unavailable.";return;}
+ const result=await supabaseClient.from("release_cards").select("*").eq("id",id).maybeSingle();if(!result.data){
+    const {data:moved}=await supabaseClient.from("releases").select("moved_to_track").eq("id",id).maybeSingle();
+    if(moved?.moved_to_track){location.replace(MC.track(moved.moved_to_track));return;}
+    root.querySelector("p").textContent="Release unavailable.";return;
+ }
  const r=result.data,[rows,user]=await Promise.all([MC.rpc("release_songs",{target:id}),MC.viewer()]);
  const duration=n=>n==null?"Duration unavailable":Math.floor(n/60)+":"+String(Math.floor(n%60)).padStart(2,"0");
  const cover=MC.artwork(r.cover && publicMediaURL(supabaseClient,"community-images",r.cover));
@@ -73,7 +114,10 @@ function releaseCard(row){
  header.append(cover,info);root.replaceChildren(header);document.title=r.title+" · MultiCata";
  if(r.description)root.append(MC.node("p",r.description));
  const play=shuffle=>{const copy=[...rows];if(shuffle)for(let i=copy.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[copy[i],copy[j]]=[copy[j],copy[i]];}window.multiCataPlayer.playCollection(copy.map(MC.media));};
- root.append(MC.button("Play All",()=>play(false)),MC.button("Shuffle",()=>play(true)));
+ const tools=MC.node("div",null,"release-tools");
+ const secondary=[];
+ tools.append(MC.button("Play All",()=>play(false)),MC.button("Shuffle",()=>play(true)));
+ if(rows[0])tools.append(MC.link("Release liner notes","articles.html?release="+encodeURIComponent(rows[0].id)));
  const list=MC.node("ol",null,"release-tracklist");
  const saveAll=MC.button("Save All",async()=>{
     saveAll.disabled=true;
@@ -93,8 +137,10 @@ function releaseCard(row){
     saveAll.disabled=allSaved || !!list.querySelector('[aria-busy="true"]');
     saveAll.textContent=allSaved?"Saved all tracks":"Save All";
  }
- if(user){syncSaved();root.append(saveAll,MC.report("release",id));}
- if(user?.id===r.creator)root.append(MC.link("Edit release","release-editor.html?edit="+id));
+ if(user){syncSaved();tools.insertBefore(saveAll,tools.querySelector("a"));secondary.push(MC.report("release",id));}
+ if(user?.id===r.creator)secondary.unshift(MC.link("Edit release","release-editor.html?edit="+id));
+ if(secondary.length)tools.append(MC.moreActions(...secondary));
+ root.append(tools);
  for(const song of rows){
     const li=MC.node("li"),row=MC.recording(song,false,true);
     row.querySelector(".record-text").append(MC.node("small",duration(song.seconds)));

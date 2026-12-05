@@ -116,7 +116,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
     return r.request().url().startsWith('http://127.0.0.1:')?r.continue():r.abort();
  });
  await account.goto(base+'../index.html');await account.waitForURL('**/html/index.html');
- await account.goto(base+'account.html');await account.locator('#email').fill('local@example.test');await account.locator('#password').fill('local-example-password');
+ await account.goto(base+'account.html?next=album');await account.locator('#email').fill('local@example.test');await account.locator('#password').fill('local-example-password');
  await account.locator('#signUpButton').click();await account.getByText(/^Choose a username of/).waitFor();
  await account.locator('#age-confirm').check();await account.locator('#policy-confirm').check();await account.locator('#signupUsername').fill('tester');
  await account.locator('#signUpButton').click();await account.getByText('That username is already taken. Choose another.').waitFor();
@@ -149,7 +149,10 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  }
  await account.evaluate(()=>delete window.signupError);
  await account.locator('#signUpButton').click();await account.getByText('Account created! Check your email to verify it.').waitFor();
- await account.locator('#logInButton').click();await account.locator('#editProfile').waitFor();
+ await account.goto(base+'account.html');
+ await account.locator('#email').fill('local+radio@example.test');await account.locator('#password').fill('local-example-password');
+ await account.locator('#logInButton').click();await account.waitForURL('**/release-editor.html?mode=album');
+ await account.goto(base+'account.html');await account.locator('#editProfile').waitFor();
  await account.getByText('@RadioFan',{exact:true}).waitFor();
  await account.reload();await account.getByText('@RadioFan',{exact:true}).waitFor();
  await account.evaluate(()=>{delete localStorage.auth;window.dispatchEvent(new Event('fixture-signout'));});
@@ -190,7 +193,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await p.locator(".record-row .music-more summary").first().click();
  await p.locator('.record-row').first().getByRole('button',{name:/^Queue /}).click();
  await p.evaluate(()=>{const a=document.querySelector('audio');window.savedAudio=a;window.mediaStart=a.currentTime;window.events=[];for(const type of ['emptied','loadstart','seeking','pause'])a.addEventListener(type,()=>window.events.push(type));});
- await p.locator('.home-shortcuts a[href="characters.html"]').click();const frame=p.frameLocator('.player-page');await frame.getByRole('button',{name:'Nart',exact:true}).waitFor();
+ await p.locator('.member-menu summary').click();await p.getByRole('link',{name:'Characters',exact:true}).click();const frame=p.frameLocator('.player-page');await frame.getByRole('button',{name:'Nart',exact:true}).waitFor();
  await frame.locator('[data-back-button]').click();await frame.locator('.drift-lane').waitFor();await p.goForward();await frame.getByRole('button',{name:'Nart',exact:true}).waitFor();
  await p.goBack();await frame.locator('.drift-lane').waitFor();await frame.locator('.player-toggle').click();await p.locator('.player-panel summary').filter({hasText:'Queue · 1'}).waitFor();
  await p.waitForFunction(()=>window.signal());

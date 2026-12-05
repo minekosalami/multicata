@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-5IoY/vS8MZgyT41nQgYWBWVmmshF2kdsA2Oalu0vxII='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-fA4O7JfIQR+NemfFB+nJT29RyKTzfYSoKb/8Uaf5jyQ='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -1246,22 +1246,9 @@
             // BUILD HEADER
             // ==================================
 
-            const avatarLink =
-                document.createElement("a");
-
-            avatarLink.href =
-                "profile.html?user=" +
-                encodeURIComponent(profile.username);
-            avatarLink.setAttribute(
-                "aria-label",
-                "View @" + profile.username + "'s profile"
-            );
-            avatarLink.appendChild(avatar);
-
-            header.appendChild(
-                avatarLink
-            );
-
+            avatar.alt = "";
+            postUsername.classList.add("member-byline");
+            postUsername.prepend(avatar);
 
             header.appendChild(
                 userInformation

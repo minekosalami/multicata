@@ -15,7 +15,8 @@ const {database,ids}=require('./local-db.cjs'),{server,openVisitor}=require('./r
  await form.locator('[name=files]').setInputFiles(['first.mp3','second.mp3'].map(name=>({name,mimeType:'audio/mpeg',buffer:sample})));
  await form.locator('fieldset').nth(1).waitFor();
  await form.getByLabel('Track title').first().fill('First batch recording');await form.getByLabel('Track title').last().fill('Second batch recording');
- await p.locator('#existing').selectOption(ids[0]);await p.locator('#add-existing').click();await p.locator('fieldset').nth(2).waitFor();assert.match(await p.locator('#classification').innerText(),/3 tracks.*EP/);
+ await form.getByText('Add from my music',{exact:true}).click();await form.getByRole('checkbox',{name:'Fixture recording 1',exact:true}).check();
+ await p.locator('#add-existing').click();await p.locator('fieldset').nth(2).waitFor();assert.match(await p.locator('#classification').innerText(),/3 tracks.*EP/);
  await p.getByRole('button',{name:'Move up'}).last().click();await p.locator('#save-draft').click();await p.getByText(/^Draft saved/).waitFor();
  await p.reload();await p.locator('#drafts').selectOption({label:'Batch fixture'});await p.getByText('Draft opened.').waitFor();
  assert.equal(await form.getByLabel('Track title').nth(1).inputValue(),'Fixture recording 1');
@@ -93,13 +94,13 @@ const {database,ids}=require('./local-db.cjs'),{server,openVisitor}=require('./r
     await recent.nth(2).waitFor();assert.equal(await recent.count(),3);
     assert.equal(await editor.locator('.record-name').filter({hasText:' mix '}).count(),0);
  }
+ await db.query("update tracks set release_id=null,position=null,created_at=now()+interval '1 second' where user_id=$1 and title='2 mix 3'",[ids[2]]);
  await editor.setViewportSize({width:360,height:780});
  await editor.goto(base+'index.html');
  const homeRow=editor.locator('.music-station .music-row').first();await homeRow.waitFor();
  const [titleBox,actionsBox]=await Promise.all([homeRow.locator('.record-text').boundingBox(),homeRow.locator('.row-actions').boundingBox()]);
  assert(titleBox.x+titleBox.width<=actionsBox.x+1,'Home: controls overlap the title');
  assert(actionsBox.width>=88,'Home: allow room for both touch targets');
- await db.query("update tracks set release_id=null,position=null where user_id=$1 and title='2 mix 3'",[ids[2]]);
  await editor.goto(base+'profile.html?id='+ids[2]);await editor.locator('.discography hr').waitFor();
  assert(await editor.locator('.album-grid').evaluate(el=>el.getBoundingClientRect().bottom<=el.parentElement.querySelector('hr').getBoundingClientRect().top));
  await editor.goto(base+'music.html?q=0+mix+3');await editor.getByRole('link',{name:'0 mix 3',exact:true}).waitFor();

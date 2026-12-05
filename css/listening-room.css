@@ -42,7 +42,7 @@
 .comment-form textarea {min-height:3.2rem;margin:.35rem 0;padding:.65rem;font:inherit;resize:vertical;}
 .notice {display:block;padding:.8rem 0;border-bottom:1px solid var(--rule);}
 .notice.unread {font-weight:700;}
-.player-panel {background:var(--sheet);color:var(--ink);border:1px solid var(--rule);box-shadow:none;max-height:65dvh;overflow:auto;}
+.player-panel {background:var(--sheet);color:var(--ink);border:1px solid var(--rule);box-shadow:none;}
 .player-panel button {color:var(--violet);min-height:36px;}
 .player-panel details {border-block:1px solid var(--rule);padding:.5rem 0;}
 .player-panel summary {cursor:pointer;}

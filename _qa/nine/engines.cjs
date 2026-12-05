@@ -64,13 +64,14 @@ const {openVisitor,server}=require('../next/runtime.cjs');
                     assert.deepEqual(roundTrip,['original.wav','RIFF',['cover'],null]);
                 });
                 await check('Invalid upload retains title and enables retry',async()=>{
-                    await writer.goto(base+'account.html');await writer.getByText('Publish music',{exact:true}).click();
+                    await writer.goto(base+'account.html');await writer.locator('.create-menu summary').click();
+                    await writer.getByRole('link',{name:'Publish single or EP',exact:true}).click();
                     await writer.locator('[name=title]').fill('QA rejected recording');
                     await writer.getByLabel('Genre').selectOption('Other');await writer.locator('[name=files]').setInputFiles({name:'sample.mp3',mimeType:'audio/mpeg',buffer:Buffer.from('invalid audio')});
-                    await writer.getByRole('button',{name:'Publish release'}).click();
-                    await writer.getByText('The file contents do not match the .mp3 extension.',{exact:true}).waitFor();
+                    await writer.getByRole('button',{name:'Publish single or EP'}).click();
+                    await writer.getByText(/The file contents do not match the \.mp3 extension/).waitFor();
                     assert.equal(await writer.locator('[name=title]').inputValue(),'QA rejected recording');
-                    assert(await writer.getByRole('button',{name:'Publish release'}).isEnabled());
+                    assert(await writer.getByRole('button',{name:'Publish single or EP'}).isEnabled());
                 });
                 await check('Retry page two without duplicating previously loaded articles',async()=>{
                     await p.context().close();

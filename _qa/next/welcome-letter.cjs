@@ -92,7 +92,7 @@ const { server, openVisitor } = require('./runtime.cjs');
         await listener.waitForFunction(() => document.querySelector('audio')?.currentTime > 0.1);
         await listener.evaluate(() => sessionStorage.removeItem('multicata-welcome-seen'));
         const before = await listener.locator('audio').evaluate(audio => audio.currentTime);
-        await listener.getByRole('link', { name: 'Search', exact: true }).click();
+        await listener.getByRole('link', { name: 'Search MultiCata', exact: true }).click();
         const frame = listener.frameLocator('.player-page');
         await frame.getByRole('heading', { name: 'Search' }).waitFor();
         await listener.waitForFunction(time => document.querySelector('audio').currentTime > time, before);
@@ -100,6 +100,7 @@ const { server, openVisitor } = require('./runtime.cjs');
 
         const member = await open(ids[0], 1440);
         await member.goto(base + 'index.html');
+        await member.locator('.member-menu summary').click();
         await member.getByRole('link', { name: 'Following' }).waitFor();
         assert.equal(await letter(member).count(), 0);
         assert.equal(await member.evaluate(() => sessionStorage.getItem('multicata-welcome-seen')), null);

@@ -47,9 +47,16 @@ const notice='The mCata radio is disabled until data is migrated to Cloudflare R
             await guest.setViewportSize({width,height:720});
             for(const file of ['index','radio','radio-control']){
                 await guest.goto(base+file+'.html');
-                const panel=guest.getByText(notice,{exact:true});await panel.waitFor();
-                await panel.scrollIntoViewIfNeeded();
-                assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+                if(file==='index'){
+                    assert(await guest.locator('[data-home-radio]').isHidden());
+                    await guest.locator('.member-menu summary').click();
+                    await guest.getByRole('link',{name:'mCata Radio',exact:true}).waitFor();
+                    await guest.keyboard.press('Escape');
+                }else{
+                    const panel=guest.getByText(notice,{exact:true});await panel.waitFor();
+                    await panel.scrollIntoViewIfNeeded();
+                    assert(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+                }
                 assert.equal(await guest.locator('[data-power],#record,[data-air]').count(),0);
                 await guest.evaluate(()=>window.dispatchEvent(new Event('online')));
                 assert.equal(await guest.evaluate(()=>window.radioTasks),0);
@@ -107,7 +114,8 @@ const notice='The mCata radio is disabled until data is migrated to Cloudflare R
         for(const file of ['index','radio','radio-control']){
             await guest.goto(base+file+'.html');
             await guest.waitForFunction(()=>window.radioTasks===1);
-            await guest.getByText(notice,{exact:true}).waitFor();
+            if(file==='index')assert(await guest.locator('[data-home-radio]').isHidden());
+            else await guest.getByText(notice,{exact:true}).waitFor();
             await guest.evaluate(()=>window.dispatchEvent(new Event('online')));
             assert.equal(await guest.evaluate(()=>window.radioTasks),1);
             assert.equal(await guest.locator('[data-power],#record').count(),0);

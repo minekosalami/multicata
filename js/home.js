@@ -26,8 +26,6 @@
         }
     }
     arrange();
-    const account=document.querySelector("#accountButton");
-    if(!user)account.textContent="Sign In";
     supabaseClient.auth.onAuthStateChange((event,session)=>{
         if((event==="SIGNED_OUT" || event==="SIGNED_IN")&&(session?.user?.id||null)!==(user?.id||null)){
             posts.replaceChildren();
@@ -37,7 +35,6 @@
     });
     if(!user)return;
     document.querySelector("#posts").hidden=false;
-    for(const item of document.querySelectorAll("[data-guest-posts],[data-guest-messages],[data-guest-note]"))item.hidden=true;
     try{
         const rows=await rpc("home_posts");
         for(const post of rows.slice(0, 2)){

@@ -12,9 +12,9 @@
     toggle.className = "player-toggle";
     toggle.textContent = "Player ▾";
     toggle.setAttribute("aria-expanded", "false");
-    nav?.prepend(toggle);
+    (document.querySelector(".site-masthead")||nav)?.append(toggle);
 
-    let frame, panel, audio, caption;
+    let frame, panel, audio, caption, library;
     const scriptBase = document.currentScript.src;
     let radio, radioReady;
     async function getRadio() {
@@ -99,7 +99,7 @@
         group.append(label,dial,value,help);
         return group;
     }
-    let previous=[], upcoming=[], queueBox, queueLabel, queueItems, queueHint, prevButton, nextButton, playNext;
+    let previous=[], upcoming=[], queueBox, queueLabel, queueItems, queueHint, prevButton, nextButton;
     const channel=(!host && "BroadcastChannel" in window) ? new BroadcastChannel("multicata-audio") : null;
     if(channel) channel.onmessage=()=>{if(audio && !audio.paused)audio.pause();radio?.power(false);};
     function validTrack(t) {
@@ -117,7 +117,6 @@
         if(!queueItems)return;
         queueLabel.textContent="Queue · "+upcoming.length;
         queueItems.replaceChildren();
-        playNext.hidden=!upcoming.length;
         queueHint.hidden=upcoming.length>0;
         upcoming.forEach((song,i)=>{
             const item=document.createElement("li");
@@ -126,12 +125,20 @@
             if(i>0){
                 const earlier=document.createElement("button");earlier.textContent="Move up";
                 earlier.setAttribute("aria-label","Move "+song.title+" earlier");
-                earlier.onclick=()=>{[upcoming[i-1],upcoming[i]]=[upcoming[i],upcoming[i-1]];drawQueue();remember();};
+                earlier.onclick=()=>{
+                    [upcoming[i-1],upcoming[i]]=[upcoming[i],upcoming[i-1]];
+                    drawQueue();remember();
+                    queueItems.children[i-1].querySelector("button").focus();
+                };
                 item.append(earlier);
             }
             const remove=document.createElement("button");
             remove.textContent="Remove";remove.setAttribute("aria-label","Remove "+song.title+" from queue");
-            remove.onclick=()=>{upcoming.splice(i,1);drawQueue();remember();};
+            remove.onclick=()=>{
+                upcoming.splice(i,1);drawQueue();remember();
+                const next=queueItems.children[Math.min(i,upcoming.length-1)]?.lastElementChild || queueLabel;
+                next.focus();
+            };
             item.append(remove);queueItems.append(item);
         });
         prevButton.disabled=!previous.length && !started;nextButton.disabled=!upcoming.length;
@@ -155,19 +162,27 @@
         if(!songs.length)return;
         setup();previous=[];upcoming=songs.slice(1);startSong(songs[0]);show(true);
     }
+    function activeToggle() {
+        return frame?.contentDocument?.querySelector(".player-toggle") || toggle;
+    }
+    function fitPlayer() {
+        if (!panel || panel.hidden) return;
+        const header = activeToggle().closest("header");
+        const top = Math.max(0, header?.getBoundingClientRect().bottom || 0);
+        panel.style.setProperty("--player-top", top + "px");
+    }
     function show(open) {
         panel.hidden = !open;
-        const activeToggle = frame?.contentDocument?.querySelector(".player-toggle") || toggle;
-        activeToggle.setAttribute("aria-expanded", String(open));
+        activeToggle().setAttribute("aria-expanded", String(open));
         if (open) {
-            const header = activeToggle.closest("header");
-            panel.style.top = Math.max(0, header?.getBoundingClientRect().bottom || 0) + "px";
+            library.hidden = /\/(?:music|favorites)\.html$/.test(location.pathname);
+            fitPlayer();
         }
     }
     function closePanel() {
         if (!panel || panel.hidden) return;
         show(false);
-        (frame?.contentDocument?.querySelector(".player-toggle") || toggle).focus();
+        activeToggle().focus();
     }
     function remember() {
         if (!audio) return;
@@ -234,18 +249,18 @@
         nextButton=document.createElement("button");nextButton.textContent="Next";nextButton.onclick=nextSong;
         transport.append(prevButton,nextButton,slowDial());
         queueBox=document.createElement("details");queueLabel=document.createElement("summary");queueItems=document.createElement("ol");
-        playNext=document.createElement("button");playNext.textContent="Play next in queue";playNext.onclick=nextSong;
         queueHint=document.createElement("p");queueHint.className="empty-queue-note";
         const cat=document.createElement("img");
         cat.src=new URL("../images/mcata-cat.svg",scriptBase).href;
         cat.alt="";cat.loading="lazy";cat.width=36;cat.height=36;
         queueHint.append(cat,"Use Queue beside a track to add it here.");
-        queueBox.append(queueLabel,queueHint,playNext,queueItems);drawQueue();
-        const library=document.createElement("a");
+        queueBox.append(queueLabel,queueHint,queueItems);drawQueue();
+        library=document.createElement("a");
         library.href=new URL("../html/favorites.html",source).href;
         library.textContent="Favorite Music";
         const footer=document.createElement("footer");
         const share=document.createElement("details"),more=document.createElement("summary");
+        share.className="player-actions";
         more.textContent="…";more.setAttribute("aria-label","More player actions");
         const copy=document.createElement("button"),fallback=document.createElement("input");
         copy.type="button";copy.textContent="Copy link at current time";
@@ -264,6 +279,7 @@
         panel.append(caption,audio,transport,queueBox,footer);
         document.body.append(panel);
         panel.hidden = true;
+        window.addEventListener("resize",fitPlayer);
     }
     // Keep the current page and any draft inputs intact until the listener navigates.
     function createFrame() {
@@ -348,10 +364,8 @@
         else openPlayer(true,track);
     }
     window.multiCataPlayer = host || {playingSource,toggleRecording,openPlayer,openQueue,navigate,closePanel,enqueue,playCollection,getRadio};
-    const queueShortcut=document.createElement("button");queueShortcut.className="mobile-queue";queueShortcut.textContent="Queue";
-    queueShortcut.onclick=()=>window.multiCataPlayer.openQueue();toggle.after(queueShortcut);
     document.addEventListener("keydown", event => {
-        if (event.key === "Escape") window.multiCataPlayer.closePanel();
+        if (!event.defaultPrevented && event.key === "Escape") window.multiCataPlayer.closePanel();
     });
     toggle.onclick = () => window.multiCataPlayer.openPlayer(false);
     document.querySelectorAll("[data-play-grasscats]").forEach(button => {

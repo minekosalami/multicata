@@ -23,27 +23,12 @@
             if(details?.genre)root.append(node("p",details.genre));
             const secondary=[];
             if(user)secondary.push(MC.report("music",id));
-            if(user && row.user_id===user.id){
-                secondary.push(link("Edit song",details?.release_id?"release-editor.html?edit="+details.release_id:"release-editor.html?song="+id));
-                const featured=await supabaseClient.from("featured_tracks").select("track").eq("creator",user.id).maybeSingle();
-                if(!featured.error && id!==MC.bundled){
-                    let pinned=featured.data?.track===id;
-                    const feature=button(pinned?"Remove featured track":"Feature on my profile",async()=>{
-                        feature.disabled=true;
-                        try{
-                            await rpc("feature_profile_track",{target:pinned?null:id});
-                            pinned=!pinned;feature.textContent=pinned?"Remove featured track":"Feature on my profile";
-                            status.textContent=pinned?"Featured on your profile.":"Featured track removed.";
-                        }catch{status.textContent="Could not update your featured track.";}
-                        finally{feature.disabled=false;}
-                    });
-                    secondary.push(feature);
-                }
-            }
+            if(user && row.user_id===user.id)secondary.push(link("Edit song",details?.release_id?"release-editor.html?edit="+details.release_id:"release-editor.html?song="+id));
             if(row.credits)root.append(node("p",row.credits,"track-credits"));
-            if(row.release_name)root.append(link("Read release liner notes","articles.html?release="+id));
-            secondary.push(link("Read liner notes","articles.html?q="+encodeURIComponent("[track:"+id+"]")),link("Write liner notes","writing.html?track="+id));
-            root.append(reactBar(row,user),MC.icon(link("","posts.html?track="+encodeURIComponent(id===MC.bundled?"grasscats-pop":id)),"share","Share in a post"),MC.moreActions(...secondary),discussion("track",id,user,row.user_id));return;
+            secondary.push(link("Read track liner notes","articles.html?track="+encodeURIComponent(id)),link("Write liner notes","writing.html?track="+id));
+            const actions=node("div",null,"recording-tools");
+            actions.append(MC.icon(link("","posts.html?track="+encodeURIComponent(id===MC.bundled?"grasscats-pop":id)),"share","Share in a post"),MC.moreActions(...secondary));
+            root.append(reactBar(row,user),actions,discussion("track",id,user,row.user_id));return;
         }
         if(page==="notices"){
             if(!user){root.append(link("Sign in for notifications","account.html"));return;}
@@ -79,7 +64,7 @@
         let mode=fav?"favorites":"recent",offset=0,generation=0;
         const bar=node("div",null,"catalogue-tools");
         const more=button("Load more music",()=>load(false));
-        const sort=node("select");sort.setAttribute("aria-label","Sort music");
+        const sort=node("select");sort.setAttribute("aria-label","Show music");
         const catalog=page==="catalogue";
         const searchText=catalog?(params.get("q")||"").trim():"";
         const genre=node("select");genre.setAttribute("aria-label","Filter by genre");genre.add(new Option("All genres",""));
@@ -94,21 +79,26 @@
         }
         let shuffle, shuffling=false;
         if(!fav && page!=="home"){
-            for(const [key,label] of [["recent","Recent Music"],["liked","Most Liked Music"],...(user?[["following","Following"]]:[])])sort.add(new Option(label,key));
+            const options=node("div",null,"music-options search-fields"),modeLabel=node("label","Show music");
+            for(const [key,label] of [["recent","Recent Music"],["liked","Most Liked Music"],...(user?[["following","From creators you follow"]]:[])])sort.add(new Option(label,key));
             if(catalog){
                 if([...sort.options].some(o=>o.value===params.get("sort")))mode=params.get("sort");
                 sort.value=mode;
-                const form=node("form",null,"music-search");
+                const form=node("form",null,"music-search search-primary");
                 form.setAttribute("role","search");
                 const label=node("label","Song, artist or release"),input=node("input");
                 input.type="search";input.name="q";input.value=searchText;input.maxLength=160;
-                label.append(input);form.append(label,node("button","Search"));
-                if(searchText)form.append(button("Clear",()=>browse("",mode)));
+                label.append(input);form.append(label,node("button","Search music"));
+                if(searchText)form.append(button("Clear search",()=>browse("",mode)));
                 form.onsubmit=event=>{event.preventDefault();browse(input.value.trim(),mode);};
-                bar.append(form,genre);
+                const genreLabel=node("label","Genre");genreLabel.append(genre);
+                options.append(genreLabel);
+                bar.append(form);
             }
             sort.onchange=()=>{if(catalog)browse(searchText,sort.value);else{mode=sort.value;load(true);}};
-            bar.append(sort,link("Favorite Music","favorites.html"));
+            modeLabel.append(sort);options.append(modeLabel);
+            if(user){const favorites=link("Favorite Music","favorites.html");favorites.className="collection-link";options.append(favorites);}
+            bar.append(options);
         }else if(fav){
             if(!user){root.append(link("Sign in to view Favorite Music","account.html"));return;}
             shuffle=button("Shuffle favorites",async()=>{
@@ -121,7 +111,8 @@
                     else status.textContent="Save a recording to shuffle your favorites.";
                 }catch{status.textContent="Could not load favorites.";}finally{shuffling=false;shuffle.disabled=!list.childElementCount;}
             });
-            shuffle.disabled=true;bar.append(shuffle,link("All Music","music.html"));
+            shuffle.disabled=true;
+            const allMusic=link("All Music","music.html");allMusic.className="collection-link";bar.append(shuffle,allMusic);
         }
         if(page!=="home")root.append(bar);
         if(catalog && mode==="recent" && !searchText)root.append(node("h2","Recently Released"));

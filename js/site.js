@@ -60,6 +60,57 @@ document.addEventListener("click", function (event) {
     }
 });
 
+const disclosureSelector = ".compact-dropdown,.music-more";
+let openDisclosure = null, disclosureFrame = 0;
+function fitDisclosure(menu) {
+    const trigger = menu.firstElementChild, panel = trigger.nextElementSibling;
+    const anchor = trigger.getBoundingClientRect();
+    const viewport = document.documentElement.clientWidth;
+    const above = anchor.top - 12, below = window.innerHeight - anchor.bottom - 12;
+    const opensAbove = below < panel.scrollHeight && above > below;
+    menu.toggleAttribute("data-opens-above", opensAbove);
+    panel.style.maxHeight = Math.max(0, opensAbove ? above : below) + "px";
+    panel.style.transform = "";
+    const bounds = panel.getBoundingClientRect();
+    const shift = bounds.left < 8 ? 8 - bounds.left : Math.min(0, viewport - 8 - bounds.right);
+    if (shift) panel.style.transform = "translateX(" + shift + "px)";
+}
+document.addEventListener("toggle", event => {
+    const menu = event.target;
+    if (!menu.matches(disclosureSelector)) return;
+    if (!menu.open) {
+        if (openDisclosure === menu) openDisclosure = null;
+        return;
+    }
+    if (openDisclosure && openDisclosure !== menu) openDisclosure.open = false;
+    openDisclosure = menu;
+    fitDisclosure(menu);
+}, true);
+document.addEventListener("focusin", event => {
+    for (const menu of document.querySelectorAll("details.compact-dropdown[open],details.music-more[open]")) {
+        if (!menu.contains(event.target)) menu.open = false;
+    }
+});
+document.addEventListener("click", event => {
+    if (!openDisclosure) return;
+    const link = event.target.closest("a[href]");
+    if (!openDisclosure.contains(event.target) || link) openDisclosure.open = false;
+});
+document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !openDisclosure?.open) return;
+    event.preventDefault();
+    openDisclosure.open = false;
+    openDisclosure.firstElementChild.focus();
+});
+function placeOpenDisclosure() {
+    if (!openDisclosure?.open || disclosureFrame) return;
+    disclosureFrame = requestAnimationFrame(() => {
+        disclosureFrame = 0;
+        if (openDisclosure?.open) fitDisclosure(openDisclosure);
+    });
+}
+window.addEventListener("resize", placeOpenDisclosure);
+window.addEventListener("scroll", placeOpenDisclosure, {passive:true});
 
 const nav = document.querySelector(".site-nav");
 if(nav && /\/(?:index|music|track|release|articles|article|posts|profile|creators|characters|search|radio|lliosette|dorianhallow)\.html$/.test(location.pathname)){
@@ -73,83 +124,85 @@ if (!nav) {
     try {document.documentElement.classList.toggle("motion-off",localStorage.getItem("multicata-motion")==="off");} catch {}
 }
 if (nav) {
-    const brand = document.querySelector(".site-header .site-brand");
-    if (brand) {
-        const group = document.createElement("div");
-        group.className = "brand-tools";
-        const create = document.createElement("details");
-        create.className = "create-menu";
-        const trigger = document.createElement("summary");
-        trigger.setAttribute("aria-label", "Create");
-        trigger.title = "Create";
-        const label=document.createElement("span");label.textContent="Create";trigger.append(label);
-        const choices = document.createElement("div");
-        choices.className = "create-choices";
-        for (const [label, mark, destination] of [
-            ["Write a post", "✎", "posts.html?compose=post"],
-            ["Post an image", "▧", "posts.html?compose=image"],
-            ["Publish music", "♫", "release-editor.html"],
-            ["Write an article", "¶", "writing.html?compose=article"]
-        ]) {
-            const a = document.createElement("a");
-            a.href = new URL("../html/" + destination, document.currentScript.src).href;
-            const icon = document.createElement("span");
-            icon.className = "create-icon";
-            icon.setAttribute("aria-hidden", "true");
-            icon.textContent = mark;
-            a.append(icon, label);
-            choices.append(a);
-        }
-        create.append(trigger, choices);
-        brand.before(group);
-        group.append(brand, create);
-        const introCreate=document.querySelector("[data-open-create]");
-        introCreate?.addEventListener("click",()=>{create.open=true;trigger.focus();});
-        document.addEventListener("click", e => {
-            if ((!create.contains(e.target) && !introCreate?.contains(e.target)) || choices.contains(e.target)) create.open = false;
-        });
-        document.addEventListener("focusin", e => {
-            if (!create.contains(e.target)) create.open = false;
-        });
-        document.addEventListener("keydown", e => {
-            if (create.open && e.key === "Escape") { create.open = false; trigger.focus(); }
-        });
+    const scriptPath=document.currentScript.src;
+    const route=path=>new URL("../html/"+path,scriptPath).href;
+    const header=nav.closest("header");
+    const masthead=document.createElement("div");masthead.className="site-masthead";
+    header.classList.add("compact-header");
+    const brand=header.querySelector(".site-brand");
+    if(brand){brand.href=route("index.html");brand.setAttribute("aria-label","Multi-Cata home");masthead.append(brand);}
+    const back=header.querySelector(":scope > .back-button");
+    if(back && mainContent)mainContent.prepend(back);
+    nav.before(masthead);
+    function addLink(parent,text,path){
+        const link=document.createElement("a");
+        link.href=route(path);link.textContent=text;
+        if(new URL(link.href).pathname===location.pathname)link.setAttribute("aria-current","page");
+        parent.append(link);return link;
     }
-    const menu = document.createElement("details");
-    menu.className = "member-menu";
-    const summary = document.createElement("summary");
-    summary.textContent = "Menu";
-    const panel = document.createElement("div");
-    const route=file=>new URL("../html/"+file+".html",document.currentScript.src).href;
-    const search=document.createElement("a");search.href=route("search");search.textContent="Search";nav.append(search);
-    const messages=document.createElement("a"), notices=document.createElement("a");
-    messages.href=route("inbox");notices.href=route("notices");
-    messages.textContent="Messages";notices.textContent="Notifications";
-    messages.hidden=notices.hidden=true;
-    nav.append(messages,notices);
-    const following=document.createElement("a");following.href=route("following");following.textContent="Following";following.hidden=true;nav.append(following);
-    const onHome=document.body.classList.contains("orbit-home");
-    const destinations=[["All Music","music"],["Favorite Music","favorites"],["My articles & drafts","writing"],["Contact","support"],["Settings","settings"]];
-    if(!onHome)destinations.push(["All Creators","creators"],["Characters","characters"],["Radio","radio"]);
-    for(const [name,file] of destinations){
-        const a=document.createElement("a");a.href=route(file);a.textContent=name;panel.append(a);
+    function dropdown(parent,label,className){
+        const menu=document.createElement("details"), summary=document.createElement("summary"), panel=document.createElement("div");
+        menu.className=className;summary.textContent=label;menu.append(summary,panel);parent.append(menu);
+        return {menu,panel,summary};
     }
+    const create=dropdown(masthead,"Create","create-menu compact-dropdown");
+    create.panel.className="create-choices";
+    for(const [label,mark,path] of [
+        ["Write a post or share an image","✎","posts.html?compose=post"],
+        ["Publish single or EP","♫","release-editor.html?mode=tracks"],
+        ["Create album","▤","release-editor.html?mode=album"],
+        ["Write an article","¶","writing.html?compose=article"],
+        ["My releases & drafts","♫","my-releases.html"],
+        ["My articles & drafts","¶","writing.html"]
+    ]){
+        const link=addLink(create.panel,label,path),icon=document.createElement("span");
+        icon.className="create-icon";icon.setAttribute("aria-hidden","true");icon.textContent=mark;link.prepend(icon);
+    }
+    const oldAccount=nav.querySelector('a[href$="account.html"]');
+    nav.replaceChildren();
+    addLink(nav,"Music","music.html");
+    addLink(nav,"Articles","articles.html");
+    addLink(nav,"Posts","posts.html");
+    const search=addLink(nav,"Search","search.html");
+    search.setAttribute("aria-label","Search MultiCata");search.title="Search MultiCata";
+    const community=dropdown(nav,"Community","member-menu compact-dropdown");
+    addLink(community.panel,"Community Chat","chat.html");
+    addLink(community.panel,"Creators","creators.html");
+    addLink(community.panel,"Characters","characters.html");
+    addLink(community.panel,"mCata Radio","radio.html");
+    const following=addLink(community.panel,"Following","following.html");following.hidden=true;
+    const inbox=dropdown(nav,"Inbox","inbox-menu compact-dropdown");
+    inbox.menu.hidden=true;
+    const messages=addLink(inbox.panel,"Messages","inbox.html"),notices=addLink(inbox.panel,"Notifications","notices.html");
+    const account=addLink(nav,oldAccount?.textContent?.trim()||"Account","account.html");
+    if(oldAccount?.id)account.id=oldAccount.id;
+    const moderator=addLink(community.panel,"Moderation","moderation.html");moderator.hidden=true;
     if(typeof supabaseClient!=="undefined"){
-        async function unread(){
+        async function refreshInbox(){
             try{
                 const {data:{user}}=await supabaseClient.auth.getUser();
-                messages.hidden=notices.hidden=following.hidden=!user;
-                if(!user)return;
-                const [inbox,result]=await Promise.all([
+                inbox.menu.hidden=following.hidden=!user;
+                account.textContent=user?"Account":"Sign In";
+                if(!user){moderator.hidden=true;return;}
+                const [threads,alerts,role]=await Promise.all([
                     supabaseClient.rpc("unread_message_count"),
-                    supabaseClient.from("community_notices").select("id",{count:"exact",head:true}).eq("seen",false)
+                    supabaseClient.from("community_notices").select("id",{count:"exact",head:true}).eq("seen",false),
+                    supabaseClient.rpc("support_moderator")
                 ]);
-                const privateCount=Number(inbox.data)||0;
-                messages.textContent=privateCount?"Messages ("+privateCount+")":"Messages";
-                notices.textContent=result.count?"Notifications ("+result.count+")":"Notifications";
-            }catch{/* Account links stay usable if counts are unavailable. */}
+                const unread=Number(threads.data)||0,count=Number(alerts.count)||0;
+                messages.textContent=unread?"Messages ("+unread+")":"Messages";
+                notices.textContent=count?"Notifications ("+count+")":"Notifications";
+                inbox.summary.toggleAttribute("data-unread",Boolean(unread||count));
+                inbox.summary.setAttribute("aria-label",unread||count?"Inbox, unread activity":"Inbox");
+                moderator.hidden=role.data!==true;
+            }catch{/* Navigation remains available if counts cannot load. */}
         }
-        unread();window.addEventListener("noticesread",unread);window.addEventListener("messagesread",unread);
+        refreshInbox();
+        window.addEventListener("noticesread",refreshInbox);
+        window.addEventListener("messagesread",refreshInbox);
+        supabaseClient.auth.onAuthStateChange((event)=>{
+            if(event==="SIGNED_IN"||event==="SIGNED_OUT")setTimeout(refreshInbox,0);
+        });
     }
     const motion=document.createElement("button");
     motion.type="button";
@@ -167,27 +220,10 @@ if (nav) {
         syncMotion();
     };
     window.addEventListener("storage",syncMotion);reduced.addEventListener("change",syncMotion);
-    syncMotion();panel.append(motion);
+    syncMotion();community.panel.append(motion);
     const field=document.createElement("div");field.className="star-field";field.setAttribute("aria-hidden","true");
-    const pattern=document.createElement("div");field.append(pattern);document.body.prepend(field);
-    menu.append(summary,panel);nav.append(menu);
-    for(const link of nav.querySelectorAll("a"))if(new URL(link.href).pathname===location.pathname)link.setAttribute("aria-current","page");
-    function fitMenu(){
-        if(menu.open)panel.style.maxHeight=Math.max(0,window.innerHeight-menu.getBoundingClientRect().bottom-8)+"px";
-    }
-    menu.addEventListener("toggle",()=>{
-        if(menu.open){
-            fitMenu();
-            window.addEventListener("resize",fitMenu);
-            window.addEventListener("scroll",fitMenu,{passive:true});
-        }else{
-            window.removeEventListener("resize",fitMenu);
-            window.removeEventListener("scroll",fitMenu);
-        }
-    });
-    document.addEventListener("focusin",e=>{if(!menu.contains(e.target))menu.open=false;});
-    document.addEventListener("click",e=>{if(!menu.contains(e.target))menu.open=false;});
-    document.addEventListener("keydown",e=>{if(e.key==="Escape" && menu.open){menu.open=false;summary.focus();}});
+    field.append(document.createElement("div"));document.body.prepend(field);
+
 }
 
 // Native modal semantics keep keyboard focus inside the prompt and support Escape.

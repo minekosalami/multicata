@@ -19,11 +19,11 @@ const {chromium}=require('playwright'),{database}=require('../next/local-db.cjs'
             // Capture the duration before the player's target listener selects the next source.
         });
         await p.getByRole('button',{name:'Close player controls'}).click();
-        await p.locator('.site-nav a').filter({hasText:'Home'}).click();
+        await p.getByRole('link',{name:'Multi-Cata home',exact:true}).click();
         const view=p.frameLocator('.player-page'),start=Date.now();
         for(let i=0;Date.now()-start<seconds*1000;i++){
-            const name=i%2?'Home':'Articles';
-            await view.locator('.site-nav a').getByText(name,{exact:true}).click();
+            const name=i%2?'Multi-Cata home':'Articles';
+            await view.getByRole('link',{name,exact:true}).click();
             await view.locator(i%2?'.record-row':'[data-article-list] .article-list').first().waitFor();
             await p.waitForTimeout(4800);
             samples.push(await p.evaluate(()=>({t:soak.a.currentTime,wall:performance.now(),src:soak.a.currentSrc,paused:soak.a.paused,same:soak.a===document.querySelector('audio')})));

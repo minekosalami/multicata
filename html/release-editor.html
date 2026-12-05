@@ -10,10 +10,48 @@
 <script src="../js/social.js"></script><script src="../js/community.js" defer></script><script src="../js/music.js" defer></script><script src="../js/release-editor.js" defer></script></head>
 <body class="support-page"><header class="site-header"><a class="site-brand" href="index.html">Multi-Cata</a>
 <nav class="site-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="articles.html">Articles</a><a href="posts.html">Posts</a><a href="chat.html">Chat</a><a href="account.html">Account</a></nav></header>
-<main data-session-view class="support-layout feature-page"><section class="station"><h1>Release editor</h1><p role="status" id="editor-status">Checking account…</p><div id="editor" hidden><label>Saved drafts <select id="drafts"><option value="">Choose a draft</option></select></label><form id="release-form"><div class="release-source-actions">
-<label>Upload new tracks <input name="files" type="file" multiple aria-describedby="audio-upload-limit" accept=".mp3,.wav,.flac,.m4a,.ogg,.oga,.opus"><small id="audio-upload-limit">Up to 50 MB per track. Select several files at once.</small></label>
-<details id="existing-picker"><summary>Add from my music</summary><label>Find my tracks <input type="search" id="track-filter"></label><div id="existing"></div><button type="button" id="add-existing" disabled>Add selected songs</button></details>
-</div>
-<p id="recording-feedback" role="status"></p><p id="classification"></p><p id="recording-total"></p>
-<div id="songs"></div><button type="button" id="blank">Add Song</button>
-<label>Release title <input name="title" maxlength="150"></label><label>Description <textarea name="description" maxlength="3000"></textarea></label><label>Genre <select name="genre"></select></label><label>Shared cover artwork <input name="art" type="file" accept="image/jpeg,image/png"></label><button type="button" id="remove-cover" hidden>Remove cover artwork</button><div class="row-actions"><button type="button" id="save-draft">Save draft</button><button type="button" id="delete-draft">Delete draft</button><button>Publish release</button></div><progress id="upload-progress" hidden max="100"></progress></form></div></section></main></body></html>
+<main data-session-view class="support-layout feature-page"><section class="station">
+    <h1 id="editor-heading">Release editor</h1>
+    <p role="status" id="editor-status">Checking account…</p>
+    <div id="editor" hidden>
+        <label>Saved drafts <select id="drafts" aria-describedby="draft-files-note"><option value="">Choose a draft</option></select></label>
+        <small id="draft-files-note">Unpublished audio and cover files stay on the device you selected them on.</small>
+        <form id="release-form">
+            <div id="release-sources">
+                <p id="album-start" hidden>Add at least two tracks. Use songs you’ve already published, upload new tracks, or mix both.</p>
+                <div class="release-source-actions">
+                    <label class="release-upload"><span>Upload new tracks</span>
+                        <input name="files" type="file" multiple aria-describedby="audio-upload-limit" accept=".mp3,.wav,.flac,.m4a,.ogg,.oga,.opus">
+                        <small id="audio-upload-limit">Up to 50 MB per track.</small>
+                    </label>
+                    <details id="existing-picker">
+                        <summary>Add from my music</summary>
+                        <small id="eligible-tracks">Songs in another multi-track release won’t appear here. Open that release to manage its tracks.</small>
+                        <label>Find my tracks <input type="search" id="track-filter"></label>
+                        <div id="existing"></div>
+                        <button type="button" id="add-existing" disabled>Add selected songs</button>
+                        <small id="selected-count" role="status"></small>
+                    </details>
+                </div>
+                <p id="recording-feedback" role="status"></p>
+            </div>
+            <div id="release-workspace">
+                <p id="classification"></p><p id="recording-total"></p>
+                <div id="songs"></div><button type="button" id="blank">Add Song</button>
+                <div class="release-details">
+                    <label><span id="title-label">Release title</span> <input name="title" maxlength="150"></label>
+                    <label>Genre <select name="genre"></select></label>
+                    <label>Shared cover artwork <input name="art" type="file" accept="image/jpeg,image/png"></label>
+                    <button type="button" id="remove-cover" hidden>Remove cover artwork</button>
+                    <details><summary>Description (optional)</summary><label>Release description <textarea name="description" maxlength="3000"></textarea></label></details>
+                </div>
+                <div class="row-actions release-footer">
+                    <button id="publish-release" type="submit">Publish release</button>
+                    <button type="button" id="save-draft">Save draft</button>
+                    <button type="button" id="delete-draft" hidden>Delete draft</button>
+                </div>
+                <progress id="upload-progress" hidden max="100" aria-label="Track upload progress"></progress>
+            </div>
+        </form>
+    </div>
+</section></main></body></html>

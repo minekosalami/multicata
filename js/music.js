@@ -1,15 +1,53 @@
 async function loadDiscography(area, profile) {
     const {node,link,button,artwork,rpc,recording}=MC;
-    const featured=await supabaseClient.from("featured_tracks").select("track").eq("creator",profile.user_id).maybeSingle();
-    if(featured.data?.track){
+    const [featured,user]=await Promise.all([
+        supabaseClient.from("featured_tracks").select("track").eq("creator",profile.user_id).maybeSingle(),MC.viewer()
+    ]);
+    let featuredId=featured.data?.track||"";
+    const own=user?.id===profile.user_id,spot=node("section",null,"profile-featured-track"),featuredTrack=node("div");
+    async function showFeatured(){
+        featuredTrack.replaceChildren();
+        if(!featuredId)return;
         try{
-            const [track]=await rpc("music_page",{wanted:featured.data.track});
-            if(track){
-                const spotlight=node("section",null,"discography");
-                spotlight.append(node("h2","Featured track"),recording(track));
-                area.append(spotlight);
-            }
+            const [track]=await rpc("music_page",{wanted:featuredId});
+            if(track)featuredTrack.append(recording(track));
         }catch{/* The rest of the discography is still available. */}
+    }
+    if(own||featuredId){
+        spot.append(node("h2","Featured track"),featuredTrack);
+        await showFeatured();
+        if(own){
+            const picker=node("details",null,"featured-track-picker"),label=node("label","Your published tracks"),select=node("select"),status=node("p");
+            status.setAttribute("role","status");label.append(select);
+            const save=button("Save featured track",async()=>{
+                save.disabled=true;
+                try{
+                    await rpc("feature_profile_track",{target:select.value||null});
+                    featuredId=select.value;await showFeatured();picker.open=false;
+                    status.textContent=featuredId?"Featured track saved.":"Featured track removed.";
+                }catch{status.textContent="Could not save the featured track.";}
+                finally{save.disabled=false;}
+            });
+            let loaded=false,loading=false;
+            picker.append(node("summary","Choose featured track"),label,save);
+            picker.ontoggle=async()=>{
+                if(!picker.open||loaded||loading)return;
+                loading=true;save.disabled=true;status.textContent="Loading your tracks…";
+                try{
+                    const tracks=[];
+                    for(let from=0;;from+=100){
+                        const {data,error}=await supabaseClient.from("tracks").select("id,title").eq("user_id",profile.user_id).order("title").order("id").range(from,from+99);
+                        if(error)throw error;
+                        tracks.push(...data);if(data.length<100)break;
+                    }
+                    select.replaceChildren(new Option("No featured track",""),...tracks.map(track=>new Option(track.title,track.id)));
+                    select.value=featuredId;loaded=true;status.textContent="";save.disabled=false;
+                }catch{status.textContent="Could not load tracks. Reopen the picker to try again.";}
+                finally{loading=false;}
+            };
+            spot.append(picker,status);
+        }
+        if(own||featuredTrack.childElementCount)area.append(spot);
     }
     const section=node("section",null,"discography");
     const albums=node("div",null,"album-grid"), singles=node("div",null,"record-list");
@@ -22,7 +60,7 @@ async function loadDiscography(area, profile) {
         if(rendered.has(row.id))return;
         rendered.add(row.id);
         if(spotlight && (spotlight.dataset.release===row.id || spotlight.id==="track-"+row.id))spotlight.remove();
-        if(row.song_count>=3){
+        if(row.classification==="Album"||row.classification==="EP"){
             const card=link("","release.html?id="+row.id);card.className="release-card";
             card.append(artwork(row.art && publicMediaURL(supabaseClient,"community-images",row.art)),
                 node("strong",row.title),node("small",row.classification+" · "+row.song_count+" tracks"));
@@ -32,7 +70,7 @@ async function loadDiscography(area, profile) {
             const el=recording(track);
             el.id="track-"+row.id;
             if(row.credits)el.querySelector(".record-text").append(node("small",row.credits));
-            el.querySelector(".row-actions").append(MC.moreActions(link("Share in a post","posts.html?track="+row.id),link("Details and comments",MC.track(row.id))));
+            el.querySelector(".row-actions").append(MC.moreActions(link("Share in a post","posts.html?track="+row.id),MC.copyLink("Copy track link",MC.track(row.id))));
             singles.append(el);
         }
     }

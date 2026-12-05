@@ -10,9 +10,8 @@
  for(const [name,url] of [["Terms","terms"],["Community Rules","rules"],["Privacy Policy","privacy"]])area.append(link(name,url+".html")," ");
  const age=field(area,"I am at least 13","checkbox"),accept=field(area,"I accept the Terms and Rules and acknowledge the Privacy Policy","checkbox");
  area.append(action("Confirm",async()=>{await rpc("accept_policy",{revision:policies[0].version,age_ok:age.checked,accepted:accept.checked});area.remove();status.textContent="Policies accepted."; }));}
- const account=group("Account");account.append(link("Change username","account.html?edit=username"));const email=field(account,"New email address","email");
- account.append(action("Change email",async()=>{if(!email.value||!email.reportValidity())return;const {error}=await supabaseClient.auth.updateUser({email:email.value.trim()});if(error)throw error;status.textContent="Check your email to confirm the change.";email.value="";}),link("Change password","reset.html"));
- group("Profile").append(link("Edit profile and appearance","account.html?edit=profile"));
+ const account=group("Sign-in details"),email=field(account,"New email address","email");
+ account.append(action("Change email",async()=>{if(!email.value||!email.reportValidity())return;const {error}=await supabaseClient.auth.updateUser({email:email.value.trim()});if(error)throw error;status.textContent="Check your email to confirm the change.";email.value="";}),link("Reset password by email","reset.html"));
  const prefs=await supabaseClient.from("member_preferences").select("*").eq("member",user.id).single();
  const sections=[group("Notifications"),group("Email preferences")];
  for(const [k,label] of [["likes","Likes"],["replies","Comments and replies"],["followers","New followers"],["messages","Private messages"],["announcement_email","Optional email announcements"]]){
@@ -39,5 +38,4 @@
  if(result.error)throw Error("Could not finish deletion. Check your password and retry.");if(result.data.message!=="Account deleted."){status.textContent=result.data.message;return;}
  try{await draftFiles(user.id,"","purge");for(const k of Object.keys(localStorage))if(k.startsWith("mc-writing:"+user.id+":"))localStorage.removeItem(k);}catch{}
  await supabaseClient.auth.signOut({scope:"local"});location.replace("index.html");}));
- if((await supabaseClient.rpc("support_moderator")).data)root.append(link("Moderator dashboard","moderation.html"));
 })().catch(()=>{document.querySelector("#settings [role=status]").textContent="Settings unavailable. Contact is available through the footer.";});

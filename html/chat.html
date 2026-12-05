@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-C09BWO2NGTbcrPRv33vrvqPnbjPWT8LIpMgtSRK0+b4='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-oiPYDCaqR5yhDXndH4YBVt+uf+eTGfKryCpRblAviC0='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -112,6 +112,7 @@
             margin-top: 5px;
         }
 
+        .input-area[hidden] { display: none; }
         .input-area {
             display: flex;
             gap: 10px;
@@ -212,7 +213,7 @@
     <main data-session-view class="chat-container">
 
         <div class="chat-title">
-            <h1>Multi-Cata Chat</h1> <a href="inbox.html">Private messages</a>
+            <h1>Community Chat</h1>
         </div>
 
         <div id="status" role="status" aria-live="polite">
@@ -222,7 +223,7 @@
         <button type="button" hidden id="earlier">Load earlier messages</button>
         <div id="messages" data-empty="false"></div>
 
-        <div class="input-area">
+        <div class="input-area" hidden>
 
             <label for="messageInput" class="visually-hidden">Message</label>
             <textarea
@@ -281,11 +282,12 @@
         }
 
 
+        document.querySelector(".input-area").hidden = !user;
         if (!user) {
 
             const link = document.createElement("a");
             link.href = "account.html?next=chat";
-            link.textContent = "Sign in to use chat";
+            link.textContent = "Sign in to join Community Chat";
             document.getElementById("status").replaceChildren(link);
             document.getElementById("accountButton").textContent =
                 "Sign In";
@@ -466,17 +468,9 @@
                 "profile.html?user=" + encodeURIComponent(profile.username);
         }
 
-        if (hasProfile) {
-            const profileLink = document.createElement("a");
-            profileLink.href =
-                "profile.html?user=" + encodeURIComponent(profile.username);
-            profileLink.setAttribute("aria-label", "View @" + profile.username + "'s profile");
-            profileLink.appendChild(avatarElement);
-            headerElement.appendChild(profileLink);
-        } else {
-            headerElement.appendChild(avatarElement);
-        }
-
+        avatarElement.setAttribute("aria-hidden", "true");
+        usernameElement.classList.add("member-byline");
+        usernameElement.prepend(avatarElement);
         headerElement.appendChild(usernameElement);
 
 

@@ -70,7 +70,7 @@ async function main() {
         await guest.waitForFunction(()=>document.querySelector('audio')?.currentTime>.1);
         await guest.getByRole('button',{name:'Close player controls'}).click();
         await guest.evaluate(()=>{const a=document.querySelector('audio');window.trace={audio:a,start:a.currentTime,events:[]};for(const e of ['loadstart','emptied','pause','seeking','stalled','error'])a.addEventListener(e,()=>window.trace.events.push(e));});
-        await guest.locator('.site-nav a').filter({hasText:'Home'}).click();
+        await guest.getByRole('link',{name:'Multi-Cata home',exact:true}).click();
         const frame=guest.frameLocator('.player-page');
         const cdp=await guest.context().newCDPSession(guest);
         await cdp.send('Performance.enable');
@@ -84,7 +84,7 @@ async function main() {
         for(let i=0;Date.now()<deadline;i++){
             const article=i%2===0;
             const start=Date.now();
-            await frame.locator('.site-nav a').getByText(article?'Articles':'Home',{exact:true}).click();
+            await frame.getByRole('link',{name:article?'Articles':'Multi-Cata home',exact:true}).click();
             await frame.locator(article?'[data-article-list] .article-list article':'.record-row').first().waitFor();
             nav.push(Date.now()-start);
             await guest.waitForTimeout(1250);

@@ -14,19 +14,20 @@ const check=assert.ok;
         const errors=[],p=await openVisitor(browser,db,errors,ids[0],390);
         await p.addInitScript(()=>{
             window.gridMoves=0;
-            const append=Element.prototype.append;
-            Element.prototype.append=function(...children){
-                if(this.matches('.portal-grid'))window.gridMoves++;
-                return append.apply(this,children);
+            const before=Element.prototype.before;
+            Element.prototype.before=function(...children){
+                if(this.matches('[data-home-radio]'))window.gridMoves++;
+                return before.apply(this,children);
             };
         });
         await p.goto(base+'/html/index.html');
         await p.getByText('Customize homepage',{exact:true}).waitFor();
         const gridMoves=await p.evaluate(()=>window.gridMoves);
-        const hero=await p.locator('img[src*="mcata0.5"]').evaluate(img=>({
-            bytes:performance.getEntriesByName(img.currentSrc)[0]?.encodedBodySize,
-            decoded:img.complete&&img.naturalWidth===1920
-        }));
+        const hero=await p.locator('.welcome-print img').evaluate(async img=>{
+            await img.decode();
+            return {bytes:performance.getEntriesByName(img.currentSrc)[0]?.encodedBodySize,
+                decoded:img.naturalWidth===Number(img.getAttribute('width'))};
+        });
         await p.locator('.member-menu summary').click();
         await p.locator('.member-menu button').focus();
         await p.keyboard.press('Tab');

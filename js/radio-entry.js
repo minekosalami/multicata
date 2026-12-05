@@ -14,12 +14,9 @@ if (radioEnabled) {
             root.hidden = true;
             root.inert = true;
             root.before(fallback);
-            const paused=document.querySelector("[data-paused-radio]");
-            if(paused)paused.hidden=false;
         }, {once:true});
         await import(desk ? "./radio-control.js" : "./radio-view.js");
-        const paused=document.querySelector("[data-paused-radio]");
-        if(paused){paused.hidden=true;root.hidden=false;}
+        if(root.hasAttribute("data-home-radio"))root.hidden=false;
     } else if (!data) {
         root.querySelector(".radio-screen").textContent = "Radio connection unavailable.";
     }

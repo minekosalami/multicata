@@ -63,8 +63,6 @@ const MC = (() => {
         const menu=node("details",null,"music-more");
         const trigger=icon(node("summary"),"more","More actions");
         const choices=node("div");choices.append(...items);menu.append(trigger,choices);
-        menu.onkeydown=e=>{if(e.key==="Escape"){menu.open=false;trigger.focus();}};
-        menu.onfocusout=e=>{if(!menu.contains(e.relatedTarget))menu.open=false;};
         return menu;
     }
     function syncPlayback(scope=document) {
