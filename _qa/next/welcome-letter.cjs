@@ -42,13 +42,16 @@ const { server, openVisitor } = require('./runtime.cjs');
         await desktop.context().close();
         const returning = await open(null, 1440, returningContext);
         await returning.goto(base + 'search.html');
+        await returning.getByRole('searchbox').waitFor();
+        assert.equal(await letter(returning).count(), 0);
+        await returning.goto(base + 'index.html');
         await letter(returning).waitFor();
         await returning.context().close();
 
         const mobile = await open(null, 360);
         await mobile.emulateMedia({ reducedMotion: 'reduce' });
         await mobile.setViewportSize({ width: 320, height: 560 });
-        await mobile.goto(base + 'articles.html');
+        await mobile.goto(base + 'index.html');
         await letter(mobile).waitFor();
         assert.equal(await letter(mobile).evaluate(dialog => getComputedStyle(dialog).animationName), 'none');
         const layout = await letter(mobile).evaluate(dialog => {
@@ -59,8 +62,8 @@ const { server, openVisitor } = require('./runtime.cjs');
         assert.ok(layout, 'mobile letter fits its viewport');
         await checkCat(letter(mobile).locator('.welcome-letter-signature img'));
         await letter(mobile).getByRole('link', { name: 'Create an account' }).click();
-        await mobile.waitForURL('**/account.html#signupUsername');
-        await mobile.getByRole('button', { name: 'Create Account' }).waitFor();
+        await mobile.waitForURL('**/account.html?signup');
+        await mobile.getByRole('button', { name: 'Create Account', exact: true }).waitFor();
         await mobile.context().close();
 
         const guest = await open(null, 360);
@@ -92,6 +95,7 @@ const { server, openVisitor } = require('./runtime.cjs');
         await listener.waitForFunction(() => document.querySelector('audio')?.currentTime > 0.1);
         await listener.evaluate(() => sessionStorage.removeItem('multicata-welcome-seen'));
         const before = await listener.locator('audio').evaluate(audio => audio.currentTime);
+        await listener.locator('.member-menu summary').click();
         await listener.getByRole('link', { name: 'Search MultiCata', exact: true }).click();
         const frame = listener.frameLocator('.player-page');
         await frame.getByRole('heading', { name: 'Search' }).waitFor();

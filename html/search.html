@@ -19,14 +19,16 @@
                 <button>Search MultiCata</button>
             </div>
             <div class="search-fields">
-                <label>Look in <select name="section"><option>All</option><option>Music</option><option>Users</option><option>Articles</option><option>Posts</option></select></label>
-                <div id="music-search-filters" class="search-fields">
+                <label>Look in <select name="section"><option>All</option><option>Music</option><option value="Users">Creators</option><option>Articles</option><option>Posts</option></select></label>
+                <details id="music-search-filters"><summary>Music filters</summary><div class="search-fields">
                     <label>Genre <select name="genre"><option value="">All genres</option><option>Alternative</option><option>Pop</option><option>Rap</option><option>Instrumental</option><option>Other</option></select></label>
                     <label>Release type <select name="type"><option value="">All types</option><option value="Single">Singles</option><option value="EP">EPs</option><option value="Album">Albums</option></select></label>
-                </div>
+                </div></details>
             </div>
+            <p id="active-search-filters" hidden></p>
+            <button id="clear-search-filters" type="button" hidden>Clear filters</button>
         </form>
-        <p role="status"></p>
+        <p role="status" data-loading-text>Loading search results…</p>
         <div id="results" class="release-grid"></div>
         <button id="more" hidden>Load more</button>
     </section>

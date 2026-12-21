@@ -12,17 +12,25 @@
 <nav class="site-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="articles.html">Articles</a><a href="posts.html">Posts</a><a href="chat.html">Chat</a><a href="account.html">Account</a></nav></header>
 <main data-session-view class="support-layout feature-page"><section class="station">
     <h1 id="editor-heading">Release editor</h1>
-    <p role="status" id="editor-status">Checking account…</p>
+    <p role="status" id="editor-status" data-loading-text>Checking account…</p>
     <div id="editor" hidden>
-        <label>Saved drafts <select id="drafts" aria-describedby="draft-files-note"><option value="">Choose a draft</option></select></label>
+        <a id="draft-library" href="my-releases.html">My releases &amp; drafts</a>
         <small id="draft-files-note">Unpublished audio and cover files stay on the device you selected them on.</small>
         <form id="release-form">
+            <div class="release-details">
+                    <label><span id="title-label">Release title</span> <input name="title" maxlength="150"></label>
+                    <label>Genre <select name="genre"></select></label>
+                    <div class="release-cover-editor"><img id="release-cover-preview" alt="Cover artwork preview" hidden><div><label><span id="cover-label">Cover artwork</span> <input name="art" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" aria-describedby="cover-help"></label>
+                    <small id="cover-help">JPEG or static PNG, up to 5 MB.</small>
+                    <div class="row-actions"><button type="button" id="undo-cover" hidden>Undo</button><button type="button" id="remove-cover" hidden>Remove cover artwork</button></div></div></div>
+                    <details><summary>About this release (optional)</summary><label>Release description <textarea name="description" maxlength="3000"></textarea></label><small>Appears in Liner notes. Add collaborators in each track’s Credits field. Use @username to link their profile.</small></details>
+                </div>
             <div id="release-sources">
                 <p id="album-start" hidden>Add at least two tracks. Use songs you’ve already published, upload new tracks, or mix both.</p>
                 <div class="release-source-actions">
                     <label class="release-upload"><span>Upload new tracks</span>
                         <input name="files" type="file" multiple aria-describedby="audio-upload-limit" accept=".mp3,.wav,.flac,.m4a,.ogg,.oga,.opus">
-                        <small id="audio-upload-limit">Up to 50 MB per track.</small>
+                        <small id="audio-upload-limit">MP3, WAV, FLAC, M4A, Ogg or Opus. Up to 50 MB per track.</small>
                     </label>
                     <details id="existing-picker">
                         <summary>Add from my music</summary>
@@ -36,22 +44,17 @@
                 <p id="recording-feedback" role="status"></p>
             </div>
             <div id="release-workspace">
-                <p id="classification"></p><p id="recording-total"></p>
+                <div class="release-summary"><p id="classification"></p><p id="recording-total"></p><button type="button" id="convert-album" hidden>Convert to album</button></div>
                 <div id="songs"></div><button type="button" id="blank">Add Song</button>
-                <div class="release-details">
-                    <label><span id="title-label">Release title</span> <input name="title" maxlength="150"></label>
-                    <label>Genre <select name="genre"></select></label>
-                    <label>Shared cover artwork <input name="art" type="file" accept="image/jpeg,image/png"></label>
-                    <button type="button" id="remove-cover" hidden>Remove cover artwork</button>
-                    <details><summary>Description (optional)</summary><label>Release description <textarea name="description" maxlength="3000"></textarea></label></details>
-                </div>
                 <div class="row-actions release-footer">
                     <button id="publish-release" type="submit">Publish release</button>
+                    <button type="button" id="preview-release">Preview</button>
                     <button type="button" id="save-draft">Save draft</button>
                     <button type="button" id="delete-draft" hidden>Delete draft</button>
                 </div>
                 <progress id="upload-progress" hidden max="100" aria-label="Track upload progress"></progress>
             </div>
         </form>
+        <dialog id="release-preview"><article></article><form method="dialog"><button>Close</button></form></dialog>
     </div>
 </section></main></body></html>

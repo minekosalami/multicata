@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en"><head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta name="referrer" content="no-referrer"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>DEV · Multi-Cata</title>
+    <link rel="stylesheet" href="../css/site.css"><link rel="stylesheet" href="../css/renaissance.css">
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script><script src="../js/backend.js"></script>
+    <script src="../js/site.js" defer></script><script src="../js/player.js" defer></script>
+    <script src="../js/social.js"></script><script src="../js/dev.js" defer></script>
+</head><body class="support-page">
+    <header class="site-header"><a class="site-brand" href="index.html">Multi-Cata</a><nav class="site-nav" aria-label="Main navigation"><a href="account.html">Account</a></nav></header>
+    <main data-session-view class="support-layout feature-page">
+        <section class="station" id="dev">
+            <h1>DEV</h1>
+            <p role="status">Checking access…</p>
+            <form id="announcement-form" hidden>
+                <h2>Official announcement</h2>
+                <p>Publish a site notification and optionally queue an email for recipients who opted in.</p>
+                <label class="settings-field">Title <input name="title" required maxlength="150"></label>
+                <label class="settings-field">Message <textarea name="message" required maxlength="3000" rows="6"></textarea></label>
+                <div class="settings-field">
+                    <label for="announcement-audience">Recipients</label>
+                    <select id="announcement-audience" name="audience"><option>All members</option><option>Featured creators</option><option>Staff only</option></select>
+                </div>
+                <label class="settings-choice">Also email recipients who opted in <input type="checkbox" name="email"></label>
+                <button type="submit">Preview announcement</button>
+                <section class="announcement-preview" aria-live="polite"></section>
+            </form>
+        </section>
+    </main>
+</body></html>

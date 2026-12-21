@@ -1,3 +1,81 @@
+async function loadProfileShowcase(area,profile,user){
+    const {node,link,button,artwork,feedback}=MC;
+    const {data:featured,error}=await supabaseClient.from("profile_showcase").select("kind,target").eq("creator",profile.user_id).maybeSingle();
+    if(error)return;
+    const own=user?.id===profile.user_id;
+    if(!featured&&!own)return;
+    const section=node("section",null,"profile-showcase"),card=node("div");
+    async function items(kind,id){
+        const table={Release:"release_cards",Article:"articles",Post:"posts"}[kind];
+        const owner={Release:"creator",Article:"author",Post:"user_id"}[kind];
+        const fields={Release:"id,title,cover",Article:"id,title",Post:"id,content,image_path"}[kind];
+        let query=supabaseClient.from(table).select(fields).eq(owner,profile.user_id);
+        if(kind==="Article")query=query.eq("published",true);
+        if(id)query=query.eq("id",id);
+        const {data,error}=await query.order("id").limit(id?1:100);
+        if(error)throw error;
+        return kind==="Post"?data.filter(row=>row.image_path):data;
+    }
+    async function show(kind,id){
+        if(!kind||!id){card.replaceChildren();return;}
+        const [row]=await items(kind,id);
+        if(!row){card.replaceChildren();return;}
+        const path={Release:"release.html?id=",Article:"article.html?id=",Post:"posts.html?post="}[kind];
+        const result=link(row.title||row.content||"Artwork",path+row.id);
+        result.className="release-card";
+        if(row.cover)result.prepend(artwork(publicMediaURL(supabaseClient,"community-images",row.cover)));
+        if(row.image_path)renderPostMedia(result,{image_path:row.image_path});
+        card.replaceChildren(result);
+    }
+    section.append(card);
+    if(own){
+        const controls=node("details"), status=feedback();
+        const category=node("select"), identity=node("select"), categoryLabel=node("label","Featured work"), workLabel=node("label","Choose featured work");
+        category.append(new Option("Release","Release"),new Option("Article","Article"),new Option("Art","Post"));
+        categoryLabel.append(category);workLabel.append(identity);
+        let generation=0;
+        async function choices(){
+            const token=++generation,kind=category.value;
+            identity.disabled=true;
+            save.disabled=true;
+            try{
+                const rows=await items(kind);
+                if(token!==generation)return;
+                identity.replaceChildren(new Option("Choose featured work",""),...rows.map(row=>new Option(row.title||row.content.slice(0,80)||"Artwork",row.id)));
+                if(kind===featured?.kind)identity.value=featured.target;
+                status.textContent="";
+            }catch{if(token===generation)status.textContent="Could not load this page. Try again.";}
+            finally{if(token===generation){identity.disabled=false;save.disabled=false;}}
+        }
+        category.value=featured?.kind||"Release";
+        const save=button("Save",async()=>{
+            if(!identity.value)return;
+            save.disabled=true;
+            try{
+                const table=supabaseClient.from("profile_showcase");
+                const probe=await table.select("creator").eq("creator",user.id).maybeSingle();
+                if(probe.error)throw probe.error;
+                const payload={kind:category.value,target:identity.value};
+                const response=await (probe.data?table.update(payload).eq("creator",user.id):table.insert(payload));
+                if(response.error)throw response.error;
+                await show(payload.kind,payload.target);controls.open=false;
+            }catch{status.textContent="Could not save.";}
+            finally{save.disabled=false;}
+        });
+        const remove=button("Remove",async()=>{
+            const {error}=await supabaseClient.from("profile_showcase").delete().eq("creator",user.id);
+            if(error)status.textContent="Could not save.";
+            else {card.replaceChildren();identity.value="";controls.open=false;}
+        });
+        category.onchange=choices;
+        controls.ontoggle=()=>{if(controls.open)choices();};
+        controls.append(node("summary","Featured work"),categoryLabel,workLabel,save,remove,status);
+        section.append(controls);
+    }
+    if(featured)await show(featured.kind,featured.target).catch(()=>{});
+    if(own||card.childElementCount)area.append(section);
+}
+
 async function loadDiscography(area, profile) {
     const {node,link,button,artwork,rpc,recording}=MC;
     const [featured,user]=await Promise.all([
@@ -10,7 +88,7 @@ async function loadDiscography(area, profile) {
         if(!featuredId)return;
         try{
             const [track]=await rpc("music_page",{wanted:featuredId});
-            if(track)featuredTrack.append(recording(track));
+            if(track)featuredTrack.append(recording(track,false,false,0,true));
         }catch{/* The rest of the discography is still available. */}
     }
     if(own||featuredId){
@@ -67,7 +145,7 @@ async function loadDiscography(area, profile) {
             albums.append(card);
         }else{
             const track={...row,user_id:profile.user_id,artist:profile.display_name||profile.username};
-            const el=recording(track);
+            const el=recording(track,false,false,0,true);
             el.id="track-"+row.id;
             if(row.credits)el.querySelector(".record-text").append(node("small",row.credits));
             el.querySelector(".row-actions").append(MC.moreActions(link("Share in a post","posts.html?track="+row.id),MC.copyLink("Copy track link",MC.track(row.id))));
@@ -94,7 +172,7 @@ async function loadDiscography(area, profile) {
         if(t){
             const card=t.release_id && Array.from(albums.children).find(a=>new URL(a.href).searchParams.get("id")===t.release_id);
             if(card)card.id="track-"+focus;
-            else {const item=recording({...t,art:t.art_path,user_id:profile.user_id,artist:profile.username});item.id="track-"+focus;item.dataset.release=t.release_id||"";section.firstElementChild.after(item);spotlight=item;}
+            else {const item=recording({...t,art:t.art_path,user_id:profile.user_id,artist:profile.username},false,false,0,true);item.id="track-"+focus;item.dataset.release=t.release_id||"";section.firstElementChild.after(item);spotlight=item;}
         }
     }
     if(focus)document.getElementById("track-"+focus)?.scrollIntoView();

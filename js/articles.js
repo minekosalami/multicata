@@ -144,23 +144,6 @@
                 };
                 root.append(filters);
             }
-            if(moderator){
-                const reports=node("details"),entries=node("div");reports.append(node("summary","Article and reply reports"),entries);root.append(reports);
-                reports.ontoggle=async()=>{
-                    if(!reports.open)return;
-                    try{
-                        const rows=await query(table("writing_reports").select("article,entry,reason").limit(100));
-                        entries.replaceChildren();for(const r of rows){
-                            const item=node("article");item.append(node("p",r.reason));
-                            if(r.article)item.append(link("Read reported article",url(r.article)));
-                            else{const c=await query(table("community_comments").select("id,body,article_id,record_id,profile_user,post_id").eq("id",r.entry).maybeSingle());
-                                if(c){const dest=c.article_id?url(c.article_id):c.record_id?MC.track(c.record_id):c.post_id?"posts.html?post="+c.post_id:profile(c.profile_user);item.append(link("Read reported message",dest+"#comment-"+c.id));}}
-                            entries.append(item);
-                        }
-                        if(!rows.length)entries.textContent="No reports.";
-                    }catch{entries.textContent="Could not load reports.";}
-                };
-            }
             if(featured){
                 const history=node("details"),entries=node("div");history.append(node("summary","Previously featured"),entries);root.append(history);
                 history.ontoggle=async()=>{if(!history.open)return;try{const historyRows=await query(table("feature_history").select("*").order("featured_at",{ascending:false}).limit(50));
@@ -174,7 +157,8 @@
         more.hidden=preview;
         root.append(list,status,more);
         async function load(){
-            more.disabled=true;status.textContent="Loading articles…";
+            more.disabled=true;mcMotion.status(status,"Loading articles…",true);
+            const stopSkeleton=mcMotion.skeleton(list,"article",2);
             try{
                 let rows;
                 if (preview) rows = await MC.rpc("home_articles");
@@ -219,7 +203,7 @@
                     for(const k of ["topic","series"])if(row[k])entry.append(link(row[k],"articles.html?"+k+"="+encodeURIComponent(row[k])));
                     batch.append(entry);
                 }
-                list.append(batch);
+                stopSkeleton();mcMotion.reveal(batch.children);list.append(batch);
                 more.textContent="Load more articles";
                 if (!rows.length && !start) {
                     if(notes)list.append(node("p","No liner notes yet."));
@@ -228,9 +212,9 @@
                     else if(preview)list.append(node("p","No articles yet."));
                     else list.append(node("h3","Articles"),node("p","Write your articles here!"));
                 }
-                start+=Math.min(rows.length,limit);more.hidden=preview||rows.length<=limit;status.textContent="";
-            }catch{status.textContent="Articles could not be loaded.";more.textContent="Try loading articles again";more.hidden=false;}
-            finally{more.disabled=false;}
+                start+=Math.min(rows.length,limit);more.hidden=preview||rows.length<=limit;mcMotion.status(status,"");
+            }catch{mcMotion.status(status,"Articles could not be loaded.");more.textContent="Try loading articles again";more.hidden=false;}
+            finally{stopSkeleton();more.disabled=false;}
         }
         await load();
     }
@@ -265,6 +249,7 @@
                 else if(marked)localStorage.removeItem(key);
                 else localStorage.setItem(key,"1");
                 marked=!marked;showBookmark();
+                if(marked)window.mcMode?.effect("save",bookmark);
             }catch{bookmarkStatus.textContent="Could not update your bookmark. Try again.";}
             finally{bookmark.disabled=false;}
         });
@@ -357,7 +342,7 @@
         }
         form.addEventListener("input",changed);
         form.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="s"){e.preventDefault();if(!save.disabled)form.requestSubmit(save);}});
-        form.insertBefore(options,save);body.after(count);form.append(state);
+        form.insertBefore(options,save.parentElement);body.after(count);form.append(state);
         let recoveryPrompt;
         let backup;
         try{backup=JSON.parse(localStorage.getItem(storageKey()));}catch{}
@@ -367,7 +352,7 @@
             restore.append(use,button("Discard recovery copy",()=>{localStorage.removeItem(storageKey());restore.remove();}));
             recoveryPrompt=restore;form.prepend(restore);
         }
-        if(row?.featured)form.insertBefore(node("p","Editing this featured article sends it back for approval."),save);
+        if(row?.featured)form.insertBefore(node("p","Editing this featured article sends it back for approval."),save.parentElement);
         const versions=node("details"),items=node("div");
         versions.append(node("summary","Version history"),items);form.append(versions);
         versions.ontoggle=async()=>{
@@ -422,7 +407,10 @@
         body.addEventListener("input",()=>{undoValue=undefined;});
         tools.addEventListener("click",e=>{if(e.target!==undo)undoValue=beforeFormat;});
         const undo=button("Undo formatting",()=>{if(undoValue!==undefined){body.value=undoValue;undoValue=undefined;extras.changed();}});
-        tools.append(undo,button("Insert track",async()=>{
+        const insertTools=node("details",null,"writing-insert"),insertControls=node("div",null,"format-tools");
+        insertTools.append(node("summary","Insert"),insertControls);
+        tools.append(undo);
+        insertControls.append(button("Insert track",async()=>{
             const raw=await communityDialog("Insert a Multi-Cata track","Insert",{label:"Multi-Cata track URL",limit:500});
             if(!raw)return;let id;try{id=new URL(raw,location.href).searchParams.get("id");}catch{}
             if(!/^[0-9a-f-]{36}$/i.test(id||"")){status.textContent="Choose a link from a Multi-Cata track page.";return;}
@@ -453,14 +441,19 @@
         let timer;form.addEventListener("input",()=>{if(!preview.hidden){clearTimeout(timer);timer=setTimeout(refreshPreview,300);}});
         const save=node("button"),publish=node("button");
         function labels(){save.textContent=row?.published?"Save changes":"Save draft";publish.textContent=row?.published?"Unpublish":"Publish";}
-        labels();form.append(node("h2","Article editor"),field("Title",title),tools,field("Article text (at least 100 characters)",body),media,save,publish,paint,status,preview);root.append(form);
+        const actions=node("div",null,"writing-actions");
+        publish.classList.add("primary-action");
+        actions.append(save,publish,paint);
+        insertTools.append(media);
+        labels();form.append(node("h2","Article editor"),field("Title",title),tools,insertTools,field("Article text (at least 100 characters)",body),actions,status,preview);root.append(form);
         const extras=writingTools(form,user,row,title,body,status,save);
         if(new URLSearchParams(location.search).get("compose")==="article")title.focus();
         form.onsubmit=async e=>{
             e.preventDefault();if(save.disabled)return;
             const published=e.submitter===publish?!row?.published:!!row?.published;
-            if (!title.value.trim()) {status.textContent="Enter a title.";title.focus();return;}
-            if (Array.from(body.value.trim()).length < 100) {status.textContent="Enter at least 100 characters of article text.";body.focus();return;}
+            const celebrate=published&&!row?.published;
+            if (!title.value.trim()) {mcMotion.status(status,"Enter a title.");mcMotion.invalid(title,true,status);return;}
+            if (Array.from(body.value.trim()).length < 100) {mcMotion.status(status,"Enter at least 100 characters of article text.");mcMotion.invalid(body,true,status);return;}
             const values={title:title.value.trim(),body:body.value,published,...extras.values()};
             const submitted=extras.snapshot();extras.state.textContent="Saving...";
             save.disabled=publish.disabled=true;
@@ -480,7 +473,11 @@
                 if(!entry)entry=link("",href);
                 directory.querySelector('[data-published="'+row.published+'"]').prepend(entry);
                 entry.textContent=row.title+" · "+(row.published?"Published":"Draft");
-                status.replaceChildren(row.published?"Published. ":"Draft saved. ",link("Read article",url(row.id)));
+                const articleLink=link("Read article",url(row.id));
+                if(celebrate){
+                    mcMotion.published(status,"Published.",publish);
+                    status.append(" ",articleLink);
+                }else status.replaceChildren(row.published?"Published. ":"Draft saved. ",articleLink);
             }catch(error){extras.state.textContent="Unsaved changes";status.textContent=communityError(error,"Could not save. Reopen the latest version in another tab. Your text is still here.");}
             finally{save.disabled=publish.disabled=false;}
         };

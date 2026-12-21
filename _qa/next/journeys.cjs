@@ -29,13 +29,14 @@ const {server,openVisitor}=require('./runtime.cjs');
   await act(listener,'Like · 0').click();await act(listener,'Like · 1').waitFor();
   await act(listener,'Favorite').click();await act(listener,'Saved').waitFor();
   await listener.locator('.record-credit a').click();await act(listener,'Follow').click();await act(listener,'Unfollow').waitFor();
-  await listener.locator('.discussion textarea').first().fill('A guestbook note for @third');await act(listener,'Sign guestbook').click();await listener.getByText('@third',{exact:true}).waitFor();
-  await goto(artist,'profile.html?id='+b);await act(artist,'Reply').first().click();await artist.locator('.discussion textarea').first().fill('Thanks for visiting');await act(artist,'Send reply').click();await artist.locator('.reply').waitFor();
+  await listener.locator('.profile-sections').getByRole('link',{name:'Guestbook'}).click();
+  await listener.locator('#profile-guestbook textarea').fill('A guestbook note for @third');await act(listener,'Sign guestbook').click();await listener.getByText('@third',{exact:true}).waitFor();
+  await goto(artist,'profile.html?id='+b);await artist.locator('#profile-guestbook>summary').click();await act(artist,'Reply').first().click();await artist.locator('#profile-guestbook textarea').fill('Thanks for visiting');await act(artist,'Send reply').click();await artist.locator('.reply').waitFor();
   await goto(listener,'notices.html');await listener.getByText('@creator replied').click();await listener.getByText('Thanks for visiting').waitFor();
   await goto(outsider,'notices.html');await outsider.getByText('@tester mentioned you').waitFor();
   logged('Track vote switched, genuine count checked, favorite saved, creator followed, guestbook signed and replied to; reply and mention led to the intended accounts.');
   await goto(listener,'posts.html');await listener.locator('#post-filter').selectOption('following');await listener.getByText('Disposable studio update').waitFor();
-  await listener.locator('.post summary').first().click();await listener.locator('.post textarea').first().fill('Post comment');await act(listener,'Comment').click();await listener.getByText('Post comment',{exact:true}).waitFor();
+  await listener.locator('.post .discussion>summary').first().click();await listener.locator('.post textarea').first().fill('Post comment');await act(listener,'Comment').click();await listener.getByText('Post comment',{exact:true}).waitFor();
   await goto(listener,'track.html?id='+a);await act(listener,'Favorite').click();await act(listener,'Saved').waitFor();
   await listener.locator('.comment-form textarea').fill('Track comment');await act(listener,'Comment').click();await listener.getByText('Track comment',{exact:true}).waitFor();
   await goto(listener,'favorites.html');await listener.locator('.record-row').nth(1).waitFor();await act(listener,'Shuffle favorites').click();
@@ -51,7 +52,7 @@ const {server,openVisitor}=require('./runtime.cjs');
   await artist.getByRole('link',{name:'Publish single or EP'}).click();
   const publisher=artist.locator('#release-form');
   await publisher.getByLabel('Release title').fill('Fixture release');await publisher.getByLabel('Genre').selectOption('Other');await publisher.getByRole('button',{name:'Add Song',exact:true}).click();await publisher.getByLabel('Track title').fill('Fixture upload');
-  await publisher.getByLabel('Shared cover artwork').setInputFiles('images/amanda.jpg');
+  await publisher.getByLabel('Cover artwork',{exact:true}).setInputFiles('images/amanda.jpg');
   const cap=50*1024*1024;
   const bucket=await db.query("select file_size_limit,allowed_mime_types from storage.buckets where id='creator-music'");
   assert.equal(Number(bucket.rows[0].file_size_limit),cap);
@@ -95,12 +96,12 @@ const {server,openVisitor}=require('./runtime.cjs');
     ['posts','posts.html','.post'],['inbox','inbox.html?peer='+b,'#history li'],['upload','account.html','#editProfile:enabled'],
     ['favorites','favorites.html','.record-row'],['notices','notices.html','.notice']
    ]){
-    await goto(p,url);if(name==="profile")await p.getByText("View replies (1)",{exact:true}).first().click();await p.locator(ready).first().waitFor({state:name==='inbox'?'attached':'visible'});
-    if(name==='posts'){await p.locator('.post summary').first().click();await p.locator('.comment').first().waitFor();}
+    await goto(p,url);if(name==="profile"){await p.locator('#profile-guestbook>summary').click();await p.getByText("View replies (1)",{exact:true}).first().click();}await p.locator(ready).first().waitFor({state:name==='inbox'?'attached':'visible'});
+    if(name==='posts'){await p.locator('.post .discussion>summary').first().click();await p.locator('.comment').first().waitFor();}
     if(name==='upload'){await p.locator('.create-menu summary').click();await p.getByRole('link',{name:'Publish single or EP'}).click();}
     if(name==='profile'){
        await snap(p,'profile-top-'+width);
-       await p.locator('.discussion').first().scrollIntoViewIfNeeded();
+       await p.locator('#profile-guestbook').scrollIntoViewIfNeeded();
     }
     await snap(p,name+'-'+width);
     assert(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),name+' overflow at '+width);
@@ -118,18 +119,18 @@ const {server,openVisitor}=require('./runtime.cjs');
   const notices=listener.getByRole('link',{name:/^Notifications/});await notices.focus();await listener.keyboard.press('Enter');await listener.getByText('@creator replied').waitFor();
   await goto(listener,'music.html');const buttons=listener.locator('.record-row').getByRole('button',{name:/^Queue /});
   await buttons.nth(0).click();await buttons.nth(1).click();await listener.locator('.player-toggle').click();
-  await listener.locator('.player-panel summary').filter({hasText:'Queue ·'}).click();const second=await listener.locator('.player-panel li>span').nth(1).innerText();
-  await listener.getByRole('button',{name:/earlier$/}).first().click();assert.equal(await listener.locator('.player-panel li>span').first().innerText(),second);
+  await listener.locator('.player-panel summary').filter({hasText:'Queue ·'}).click();const second=await listener.locator('.player-panel li > :is(a, span):first-child').nth(1).innerText();
+  await listener.getByRole('button',{name:/earlier$/}).first().click();assert.equal(await listener.locator('.player-panel li > :is(a, span):first-child').first().innerText(),second);
   logged('Keyboard opened the menu and reached notifications. The second upcoming recording moved into first position.');
-  await goto(artist,'profile.html?id='+b);await act(artist,'Remove').first().click();await fillDialog(artist);await artist.getByText('No guestbook entries yet.').waitFor();
-  await goto(listener,'posts.html');await listener.locator('#postContent').fill('A studio update for @creator');await act(listener,'Post').click();
+  await goto(artist,'profile.html?id='+b);await artist.locator('#profile-guestbook>summary').click();await act(artist,'Remove').first().click();await fillDialog(artist);await artist.getByText('No guestbook entries yet.').waitFor();
+  await goto(listener,'posts.html');await listener.locator('#compose-post').click();await listener.locator('#postContent').fill('A studio update for @creator');await act(listener,'Post').click();
   const myPost=listener.locator('.post').filter({hasText:'A studio update for'});
   await myPost.locator('.post-content a').waitFor();await myPost.locator('.music-more summary').click();await myPost.getByRole('button',{name:'Edit',exact:true}).click();await fillDialog(listener,'Updated studio note for @third');
   const edited=listener.locator('.post').filter({hasText:'Updated studio note for'});await edited.locator('.post-content a').click();
   await listener.locator('h1.username').getByText('@third').waitFor();
   await goto(outsider,'notices.html');await outsider.getByText('@tester mentioned you').first().click();
   await outsider.locator('.post').filter({hasText:'Updated studio note'}).waitFor();
-  await goto(artist,'inbox.html?peer='+a);await act(artist,'Report').first().click();await fillDialog(artist,'Fixture report');await fillDialog(artist,'');await artist.getByText('Reported.',{exact:true}).waitFor();
+  await goto(artist,'inbox.html?peer='+a);await artist.locator('#history .music-more summary').first().click();await act(artist,'Report').first().click();await fillDialog(artist,'Fixture report');await fillDialog(artist,'');await artist.getByText('Reported.',{exact:true}).waitFor();
   await act(artist,'Block').click();await act(artist,'Unblock').waitFor();
   await goto(listener,'track.html?id='+a);await listener.getByText('Recording unavailable.').waitFor();
   await goto(listener,'inbox.html?peer='+b);await listener.locator('#send').waitFor({state:'hidden'});

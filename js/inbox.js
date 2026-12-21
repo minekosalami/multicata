@@ -22,8 +22,43 @@
             location.replace("account.html");
         }
     });
+    document.querySelector(".inbox-layout").classList.toggle("has-conversation",Boolean(peer));
     let limit = 50;
     let blocked = false;
+    let conversations = [];
+    const filters = document.getElementById("thread-filters");
+    const search = document.getElementById("thread-query");
+    const unreadOnly = document.getElementById("thread-unread");
+    function renderThreads() {
+        const query = search.value.trim().toLowerCase().replace(/^@/,"");
+        threads.replaceChildren();
+        filters.hidden = !conversations.length;
+        for (const row of conversations) {
+            if (!row.name.toLowerCase().includes(query) || (unreadOnly.checked && !row.unread)) continue;
+            const link = document.createElement("a");
+            link.href = "inbox.html?peer=" + row.peer;
+            const name=document.createElement("strong");
+            name.textContent=row.name+(row.unread?" ("+row.unread+" unread)":"");
+            const avatar=document.createElement("span");
+            avatar.className="conversation-avatar";avatar.setAttribute("aria-hidden","true");
+            avatar.textContent=row.name.charAt(0).toUpperCase();
+            if(row.avatar){
+                const img=document.createElement("img");img.alt="";img.loading="lazy";img.src=row.avatar;
+                img.onerror=()=>img.remove();avatar.append(img);
+            }
+            link.append(avatar,name);
+            if(row.preview){
+                const snippet=document.createElement("small");
+                snippet.textContent=row.preview;
+                link.append(snippet);
+            }
+            if (row.peer === peer) link.setAttribute("aria-current","page");
+            threads.append(link);
+        }
+        if (!conversations.length && !peer) threads.textContent = "No conversations yet. Open a member’s profile to message them.";
+        else if (!threads.childElementCount && conversations.length) threads.textContent = "No matching conversations.";
+    }
+    search.oninput = unreadOnly.onchange = renderThreads;
     async function result(query) {
         const {data, error} = await query;
         if (error) throw error;
@@ -37,9 +72,15 @@
             older.hidden = messages.length <= limit;
             const visible = messages.slice(0,limit).reverse();
             const list = document.createDocumentFragment();
+            let previousMessage;
             for (const m of visible) {
                 const item = document.createElement("li");
                 item.dataset.id = m.id;
+                item.classList.toggle("outgoing",m.sender===user.id);
+                const grouped=previousMessage?.sender===m.sender &&
+                    new Date(m.created_at)-new Date(previousMessage.created_at)<300000;
+                item.classList.toggle("message-continuation",grouped);
+                previousMessage=m;
                 const time = document.createElement("small");
                 time.textContent = (m.sender === user.id ? "You" : "Them") + " · " + new Date(m.created_at).toLocaleString();
                 const body = document.createElement("p");
@@ -56,7 +97,7 @@
                         const {error}=await supabaseClient.rpc("report_content",{kind:"message",target:m.id,reason,explanation});
                         status.textContent = !error ? "Reported." : error.code === "23505" ? "Already reported." : communityError(error,"Could not submit report.");
                     };
-                    item.append(report);
+                    item.append(MC.moreActions(report));
                 }
                 list.append(item);
             }
@@ -80,19 +121,20 @@
             block.textContent = blocked ? "Unblock" : "Block";
             form.hidden = !await result(supabaseClient.rpc("can_message",{peer}));
         }
-        const rows = await result(supabaseClient.rpc("inbox_threads"));
+        const [rows,previews]=await Promise.all([
+            result(supabaseClient.rpc("inbox_threads")),
+            result(supabaseClient.rpc("inbox_previews")).catch(()=>[])
+        ]);
+        const excerpts=new Map(previews.map(row=>[row.peer,row.body]));
         const ids = [...new Set([...rows.map(row => row.peer), ...(peer ? [peer] : [])])];
-        const profiles = ids.length ? await result(supabaseClient.from("profiles").select("user_id,username").in("user_id",ids)) : [];
+        const profiles = ids.length ? await result(supabaseClient.from("profiles").select("user_id,username,profile_picture").in("user_id",ids)) : [];
         const name = id => profiles.find(p => p.user_id === id)?.username || "Member";
-        threads.replaceChildren();
-        for (const row of rows) {
-            const link = document.createElement("a");
-            link.href = "inbox.html?peer=" + row.peer;
-            link.textContent = name(row.peer) + (Number(row.unread) ? " (" + row.unread + " unread)" : "");
-            threads.append(link);
-        }
+        conversations = rows.map(row=>({
+            ...row,name:name(row.peer),unread:Number(row.unread)||0,preview:excerpts.get(row.peer),
+            avatar:profiles.find(profile=>profile.user_id===row.peer)?.profile_picture
+        }));
+        renderThreads();
         if (peer) document.getElementById("conversation").textContent = "Conversation with " + name(peer);
-        else if (!rows.length) threads.textContent = "No conversations yet. Open a member’s profile to message them.";
     }
     let refreshing = false;
     let refreshAgain = false;

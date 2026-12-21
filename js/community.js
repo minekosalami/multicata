@@ -43,8 +43,14 @@ function socialUrl(value) {
 async function attachTrackDetails(posts) {
     const ids = [...new Set(posts.map(post => post.track_id).filter(Boolean))];
     if (!ids.length) return;
-    const {data} = await supabaseClient.from("tracks").select("id,title,user_id").in("id",ids);
+    const {data} = await supabaseClient.from("tracks").select("id,title,user_id,release_id").in("id",ids);
     const tracks = new Map((data || []).map(track => [track.id,track]));
+    const releases=[...new Set((data||[]).map(track=>track.release_id).filter(Boolean))];
+    if(releases.length){
+        const result=await supabaseClient.from("release_cards").select("id,title,classification").in("id",releases);
+        const catalog=new Map((result.data||[]).map(release=>[release.id,release]));
+        for(const track of tracks.values())track.release=catalog.get(track.release_id);
+    }
     for (const post of posts) post.tracks = tracks.get(post.track_id);
 }
 
@@ -60,10 +66,13 @@ function renderPostMedia(container, post) {
         container.append(image);
     }
     if (post.track_id && post.tracks) {
-        const link = document.createElement("a");
-        link.href = "profile.html?id=" + encodeURIComponent(post.tracks.user_id) + "#track-" + post.track_id;
-        link.textContent = post.tracks.title;
-        container.append(link);
+        const track=post.tracks, media=document.createElement("div");
+        media.className="post-music-attachment";
+        media.append(MC.link(track.title,MC.track(track.id)));
+        if(["Album","EP"].includes(track.release?.classification)){
+            media.append(MC.link(track.release.title,"release.html?id="+encodeURIComponent(track.release.id)));
+        }
+        container.append(media);
     }
     if (post.track === "grasscats-pop") {
         const link = document.createElement("a");
@@ -75,13 +84,14 @@ function renderPostMedia(container, post) {
 
 function postActions(container, post, user, refresh) {
     const actions=[];
-    if(user)actions.push(MC.report("post",post.id));
+    const header=container.querySelector(".post-header")||container;
+    if(user && post.user_id!==user.id)actions.push(MC.report("post",post.id));
     if (post.user_id !== user?.id) {
         if(post.publicly_visible)actions.push(MC.copyLink("Copy post link","posts.html?post="+post.id));
-        if(actions.length)container.append(MC.moreActions(...actions));
+        if(actions.length)header.append(MC.moreActions(...actions));
         return;
     }
-    container.append(MC.button(post.pinned?"Unpin post":"Pin to profile",async e=>{
+    actions.push(MC.button(post.pinned?"Unpin post":"Pin to profile",async e=>{
         const b=e.currentTarget;b.disabled=true;
         try{await MC.rpc("pin_post",{target:post.id,pinned_state:!post.pinned});await refresh();}
         catch{b.textContent="Could not update pin";b.disabled=false;}
@@ -130,5 +140,6 @@ function postActions(container, post, user, refresh) {
         finally{if(control)control.disabled=false;}
     });
     const share=MC.copyLink("Copy post link","posts.html?post="+post.id);
-    container.append(MC.moreActions(edit,visibility,share,...actions,remove),status);
+    header.append(MC.moreActions(edit,visibility,share,...actions,remove));
+    container.append(status);
 }

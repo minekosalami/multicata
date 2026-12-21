@@ -1,31 +1,19 @@
 (async()=>{
     const {node,link,viewer,rpc}=MC;
     const posts=document.querySelector("#recentPosts");
+    const spotlight=document.querySelector(".home-spotlight"),artwork=document.querySelector("#spotlight-artwork");
+    const week=Math.floor((Date.now()-Date.UTC(2026,11,14))/(7*86400000));
+    if(spotlight && artwork && week%2!==0)spotlight.replaceChildren(artwork.content.cloneNode(true));
     function timestamp(value) {
         const t=node("time", new Date(value).toLocaleDateString(undefined,{month:"short",day:"numeric",year:"numeric"}));
         t.dateTime=value;return t;
     }
     const user=await viewer();
-    const grid=document.querySelector(".portal-grid"),widgets=[...grid.querySelectorAll(user?":scope > section":":scope > section:not([hidden])")];
+    const grid=document.querySelector(".portal-grid"),widgets=[...grid.querySelectorAll(":scope > section")];
     const scope="mc-home:"+(user?.id||"guest")+":";
-    const settings=node("details"),choices=node("div");settings.append(node("summary","Customize homepage"),choices);
-    document.querySelector(".home-settings").append(settings);
-    function arrange(){
-        const pinned=widgets.filter(w=>localStorage.getItem(scope+w.id+":pin"));
-        const ordered=[...pinned,...widgets.filter(w=>!pinned.includes(w))];
-        grid.querySelector("[data-home-radio]").before(...ordered);
-    }
-    for(const w of widgets){
-        const title=w.querySelector("h2").textContent;
-        for(const [action,label] of [["pin","Pin"],["collapse","Collapse"]]){
-            const key=scope+w.id+":"+action,field=node("label"),box=node("input");
-            box.type="checkbox";box.checked=Boolean(localStorage.getItem(key));field.append(box," "+label+" "+title);choices.append(field);
-            function apply(){if(action==="collapse")w.classList.toggle("collapsed-widget",box.checked);else arrange();}
-            box.onchange=()=>{if(box.checked)localStorage.setItem(key,"1");else localStorage.removeItem(key);apply();};
-            if(action==="collapse")apply();
-        }
-    }
-    arrange();
+    const pinned=widgets.filter(w=>localStorage.getItem(scope+w.id+":pin"));
+    grid.querySelector("[data-home-radio]").before(...pinned,...widgets.filter(w=>!pinned.includes(w)));
+    for(const widget of widgets)widget.classList.toggle("collapsed-widget",Boolean(localStorage.getItem(scope+widget.id+":collapse")));
     supabaseClient.auth.onAuthStateChange((event,session)=>{
         if((event==="SIGNED_OUT" || event==="SIGNED_IN")&&(session?.user?.id||null)!==(user?.id||null)){
             posts.replaceChildren();
@@ -33,15 +21,20 @@
             if(!document.querySelector(".player-page"))location.reload();
         }
     });
-    if(!user)return;
-    document.querySelector("#posts").hidden=false;
+    const panel=document.querySelector("#posts");
     try{
-        const rows=await rpc("home_posts");
+        const result=user?null:await supabaseClient.from("posts").select("id,user_id,content,created_at")
+            .eq("publicly_visible",true).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(2);
+        if(result?.error)throw result.error;
+        const rows=user?await rpc("home_posts"):result.data;
+        panel.hidden=!user && !rows.length;
         for(const post of rows.slice(0, 2)){
             const entry=node("article",null,"home-entry"),dest="posts.html?post="+post.id;
-            entry.append(link(post.username?"@"+post.username:"Member profile",MC.profile(post.author)),timestamp(post.created_at),
-                node("p",post.excerpt||"Post with an attachment"),link("View post and comments",dest));posts.append(entry);
+            if(post.username&&post.author)entry.append(link("@"+post.username,MC.profile(post.author)));
+            entry.append(timestamp(post.created_at),node("p",post.excerpt||post.content?.slice(0,180)||"Post with an attachment"),
+                link(user?"View post and comments":"Read post",dest));
+            posts.append(entry);
         }
         if(!rows.length)posts.append(node("p","No community posts yet."));
-    }catch{posts.append(node("p","Posts preview unavailable."));}
+    }catch{if(user){panel.hidden=false;posts.append(node("p","Posts preview unavailable."));}}
 })().catch(()=>{});

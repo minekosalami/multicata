@@ -71,6 +71,9 @@ __pycache__/
 
 !_qa/next/release-platform.cjs
 !_qa/next/release-browser.cjs
+!_qa/next/playback-next.cjs
 !_qa/next/member-functions.cjs
 !_qa/next/automod.cjs
 !_qa/next/automod-browser.cjs
+!_qa/next/audio-transitions.cjs
+!_qa/next/c-mode.cjs

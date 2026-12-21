@@ -44,20 +44,18 @@
     </div>
     <main class="portal">
         <h1 class="visually-hidden">MultiCata</h1>
-        <div class="welcome-print">
-            <img src="../landingimages/mcata08.png" width="1920" height="1080"
-                 alt="MultiCata 0.8 artwork" fetchpriority="high">
-            <a href="secret.html" class="secret-button" aria-label="Open secret page"></a>
-        </div>
-        <section class="home-intro">
-            <p>Listen to music, read articles, and share your own work.</p>
-        </section>
         <div class="flight-deck">
+            <div class="welcome-print">
+                <img src="../landingimages/0.6.5landingimg.png" width="1920" height="1080"
+                     alt="MultiCata 0.6.5 artwork" fetchpriority="high">
+                <a href="secret.html" class="secret-button" aria-label="Open secret page"></a>
+            </div>
             <div class="orbit-window">
                 <p class="orbit-splash" id="orbit-splash"></p>
                 <div class="orbit-stage" role="img" aria-label="Nart and Saturn Bart orbit the stationary mCata logo">
                     <div class="orbit-scene" aria-hidden="true">
                         <img class="orbital-logo" src="../images/mCata-logo-320.webp" srcset="../images/mCata-logo-320.webp 1x, ../images/mCata-logo-640.webp 2x" width="320" height="320" alt="">
+                        <span class="orbit-tail orbit-tail-nart"></span><span class="orbit-tail orbit-tail-bart"></span>
                         <img class="rotor nart" src="../images/orbitnart-128.webp" srcset="../images/orbitnart-128.webp 1x, ../images/orbitnart-256.webp 2x" alt="" width="128" height="128">
                         <img class="rotor bart" src="../images/saturnbart-144.webp" srcset="../images/saturnbart-144.webp 1x, ../images/saturnbart-288.webp 2x" alt="" width="144" height="144">
                     </div>
@@ -75,7 +73,23 @@
                 <p role="status" data-feedback></p>
             </div>
         </div>
-        <div id="homepage-settings" class="home-settings"></div>
+        <aside class="home-spotlight" aria-labelledby="spotlight-title">
+            <div>
+                <h2 id="spotlight-title">Featured song</h2>
+                <p>Hear the original recording built into the MultiCata player.</p>
+                <p class="spotlight-byline">— MultiCata</p>
+            </div>
+            <div class="spotlight-track"><a href="track.html?id=00000000-0000-4000-8000-000000000041"><strong>GrassCats Pop</strong><span>LLiosette</span></a>
+            <button class="primary-action" type="button" data-play-grasscats>Play featured song</button></div>
+        </aside>
+        <template id="spotlight-artwork">
+            <div>
+                <h2 id="spotlight-title">Featured artwork</h2>
+                <p>Explore the CatsSaga artwork in the character gallery.</p>
+                <p class="spotlight-byline">— MultiCata</p>
+            </div>
+            <a href="characters.html"><strong>CatsSaga</strong><span>View the character gallery</span></a>
+        </template>
     </main>
     <script src="../js/articles.js" defer></script>
     <script src="../js/home.js" defer></script>

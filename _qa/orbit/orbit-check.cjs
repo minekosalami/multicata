@@ -92,7 +92,7 @@ const {database,asUser,ids:[listener,creator,other]}=require('../next/local-db.c
  await p.locator('.orbit-window').screenshot({path:path.join(out,'stationary.png')});
  await p.emulateMedia({reducedMotion:'no-preference'});await p.locator('.record-row').first().getByRole('button',{name:/^Play /}).click();
  await p.waitForFunction(()=>document.querySelector('audio')?.currentTime>.1);
- await p.getByRole('slider',{name:'Slow playback speed'}).press('Home');
+ await p.getByRole('slider',{name:'Playback speed'}).press('Home');
  await p.evaluate(()=>{window.scrollTo(0,0);window.t0=document.querySelector('audio').currentTime;});
  await p.waitForTimeout(500);await p.mouse.wheel(0,1200);await p.waitForTimeout(450);
  assert(await p.evaluate(()=>{const a=document.querySelector('audio');return a.playbackRate===.5&&!a.paused&&a.currentTime>window.t0+.3;}));

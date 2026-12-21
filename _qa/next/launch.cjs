@@ -21,7 +21,7 @@ const check=assert.ok;
             };
         });
         await p.goto(base+'/html/index.html');
-        await p.getByText('Customize homepage',{exact:true}).waitFor();
+        await p.waitForFunction(()=>window.gridMoves>0);
         const gridMoves=await p.evaluate(()=>window.gridMoves);
         const hero=await p.locator('.welcome-print img').evaluate(async img=>{
             await img.decode();
@@ -29,7 +29,7 @@ const check=assert.ok;
                 decoded:img.naturalWidth===Number(img.getAttribute('width'))};
         });
         await p.locator('.member-menu summary').click();
-        await p.locator('.member-menu button').focus();
+        await p.locator('.member-menu a:visible').last().focus();
         await p.keyboard.press('Tab');
         const menuClosed=await p.locator('.member-menu').evaluate(menu=>!menu.open);
         await p.setViewportSize({width:568,height:320});

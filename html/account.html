@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-n225QcDDZJ+JVAw04r9pBts0+YDpxhwOpW9LGfeaEMI='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-Awa6Sf3fzBMKtxnzlQHhTfMEqP/5n7UZTzytoJoRO0g='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
     <meta name="referrer" content="strict-origin-when-cross-origin">
 
     <meta charset="UTF-8">
@@ -153,12 +153,16 @@
 
 <main class="account-content">
     <h1>Account</h1>
-    <p id="authLoading" role="status" aria-live="polite">Checking your sign-in status...</p>
+    <p id="authLoading" role="status" aria-live="polite" data-loading-text>Checking your sign-in status...</p>
 
 
     <!-- LOGIN / SIGNUP -->
 
     <div id="authArea">
+        <div class="auth-modes" role="group" aria-label="Account">
+            <button type="button" id="show-sign-in" aria-pressed="true">Sign in</button>
+            <button type="button" id="show-registration" aria-pressed="false">Create account</button>
+        </div>
 
         <label for="email">Email address</label>
         <input
@@ -178,19 +182,23 @@
             required
         >
 
+        <div id="registration-fields" hidden>
         <label for="signupUsername">Username (for new accounts)</label>
         <input id="signupUsername" type="text" maxlength="20" autocomplete="username" autocapitalize="none" spellcheck="false">
-        <label><input type="checkbox" id="age-confirm"> I am at least 13 years old.</label>
-        <label><input type="checkbox" id="policy-confirm"> I accept the <a href="terms.html">Terms</a> and <a href="rules.html">Community Rules</a> and acknowledge the <a href="privacy.html">Privacy Policy</a>.</label>
-        <label><input type="checkbox" id="announcement-consent"> Email me optional MultiCata announcements.</label>
-        <button id="signUpButton">
+        <fieldset class="registration-options"><legend>For new accounts</legend>
+            <label><input type="checkbox" id="age-confirm"><span>I am at least 13 years old.</span></label>
+            <label><input type="checkbox" id="policy-confirm"><span>I accept the <a href="terms.html">Terms</a> and <a href="rules.html">Community Rules</a> and acknowledge the <a href="privacy.html">Privacy Policy</a>.</span></label>
+            <label><input type="checkbox" id="announcement-consent"><span>Email me optional MultiCata announcements.</span></label>
+        </fieldset>
+        </div>
+        <button id="signUpButton" hidden>
             Create Account
         </button>
 
         <button id="logInButton">
             Log In
         </button>
-        <p><a href="reset.html">Forgot password?</a></p>
+        <p id="forgot-password"><a href="reset.html">Forgot password?</a></p>
 
         <p id="message" class="message" role="status" aria-live="polite"></p>
 
@@ -212,6 +220,7 @@
         <p id="memberSince" class="member-since"></p>
         <p id="accountMessage" class="message" role="status" aria-live="polite"></p>
 
+        <div class="account-main-actions">
         <button id="editProfile">
             Edit Profile
         </button>
@@ -223,7 +232,8 @@
             View My Profile
         </a>
 
-        <p><a class="posts-button" href="settings.html">Account settings</a></p>
+        <p class="account-tools"><a class="posts-button" href="settings.html">Settings</a><a class="posts-button dev-link" data-dev-link href="dev.html" hidden>DEV</a></p>
+        </div>
         <button id="logOutButton">
             Log Out
         </button>
@@ -351,9 +361,17 @@
         ["article", "writing.html?compose=article"], ["posts", "posts.html"],
         ["chat", "chat.html"], ["inbox", "inbox.html"], ["following", "following.html"],
         ["release", "release-editor.html"], ["album", "release-editor.html?mode=album"],
-        ["tracks", "release-editor.html?mode=tracks"], ["my-releases", "my-releases.html"]
+        ["tracks", "release-editor.html?mode=tracks"], ["my-releases", "my-releases.html"],
+        ["releases", "my-releases.html"], ["writing", "writing.html"], ["art", "art.html"]
     ]);
 
+
+    function accountDestination(next,item){
+        const valid=typeof item==="string"&&/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(item);
+        if(next==="post-detail"&&valid)return "posts.html?post="+encodeURIComponent(item);
+        if(next==="share-track"&&(valid||item==="grasscats-pop"))return "posts.html?track="+encodeURIComponent(item);
+        return accountDestinations.get(next);
+    }
 
     // ==========================================
     // SIGN UP
@@ -395,6 +413,20 @@
     }
 
     document.getElementById("profilePictureFile").addEventListener("change",previewSelectedProfilePicture);
+    const signInMode=document.getElementById("show-sign-in");
+    const registrationMode=document.getElementById("show-registration");
+    function showRegistration(signup){
+        signInMode.setAttribute("aria-pressed",String(!signup));
+        registrationMode.setAttribute("aria-pressed",String(signup));
+        document.getElementById("registration-fields").hidden=!signup;
+        document.getElementById("signUpButton").hidden=!signup;
+        document.getElementById("logInButton").hidden=signup;
+        document.getElementById("forgot-password").hidden=signup;
+        document.getElementById("password").autocomplete=signup?"new-password":"current-password";
+    }
+    signInMode.onclick=()=>showRegistration(false);
+    registrationMode.onclick=()=>showRegistration(true);
+    showRegistration(new URLSearchParams(location.search).has("signup")||location.hash==="#signupUsername");
     document.getElementById("signUpButton").addEventListener("click",signUp);
     document.getElementById("logInButton").addEventListener("click",logIn);
     document.getElementById("changeUsername").addEventListener("click",()=>openProfileEditor('username'));
@@ -418,13 +450,14 @@
 
         if (!email || !password) {
             message.textContent = "Enter your email address and password to create an account.";
+            mcMotion.invalid(document.getElementById(email?"password":"email"));
             return;
         }
 
         const emailInput = document.getElementById("email");
         if (emailInput.validity.typeMismatch) {
             message.textContent = "Check your email address for a missing @ sign, a missing domain, or a space.";
-            emailInput.focus();
+            mcMotion.invalid(emailInput);
             return;
         }
 
@@ -432,13 +465,14 @@
         const username = usernameInput.value.trim();
         if (!/^[a-zA-Z0-9_]{1,20}$/.test(username)) {
             message.textContent = "Choose a username of 1–20 letters, numbers, or underscores.";
-            usernameInput.focus();
+            mcMotion.invalid(usernameInput);
             return;
         }
 
-        if(!document.querySelector("#age-confirm").checked||!document.querySelector("#policy-confirm").checked){message.textContent="Confirm your age and review the policies before signing up.";return;}
+        const age=document.getElementById("age-confirm"),policy=document.getElementById("policy-confirm");
+        if(!age.checked||!policy.checked){message.textContent="Confirm your age and review the policies before signing up.";mcMotion.invalid(age.checked?policy:age);return;}
         button.disabled = true;
-        message.textContent = "Creating your account...";
+        mcMotion.status(message,"Creating your account...",true);
 
         try {
             const { data, error } = await supabaseClient.auth.signUp({
@@ -456,7 +490,7 @@
                     const {data: taken} = await supabaseClient.from("profiles").select("id").eq("username",username).limit(1).maybeSingle();
                     if (taken) {
                         message.textContent = "That username is already taken. Choose another.";
-                        usernameInput.focus();
+                        mcMotion.invalid(usernameInput);
                         return;
                     }
                 }
@@ -464,19 +498,21 @@
                 return;
             }
 
-            const next = new URLSearchParams(location.search).get("next");
-            if (data?.user?.id && accountDestinations.has(next)) {
+            const params = new URLSearchParams(location.search);
+            const next=params.get("next"),item=params.get("item");
+            if (data?.user?.id && accountDestination(next,item)) {
                 try {
                     localStorage.setItem(signupDestinationKey, JSON.stringify({
-                        account: data.user.id, next, expires: Date.now() + 24 * 60 * 60 * 1000
+                        account: data.user.id, next, item, expires: Date.now() + 24 * 60 * 60 * 1000
                     }));
                 } catch { /* Verification can still return to Account. */ }
             }
-            message.textContent = "Account created! Check your email to verify it.";
+            mcMotion.status(message,"Account created! Check your email to verify it.");
         } catch (error) {
             console.error("Account sign-up failed:", error);
             message.textContent = "We couldn't create your account. Please check your connection and try again.";
         } finally {
+            message.removeAttribute("data-loading-text");
             button.disabled = false;
         }
 
@@ -501,11 +537,12 @@
 
         if (!email || !password) {
             message.textContent = "Enter your email address and password to log in.";
+            mcMotion.invalid(document.getElementById(email?"password":"email"));
             return;
         }
 
         button.disabled = true;
-        message.textContent = "Signing in...";
+        mcMotion.status(message,"Signing in...",true);
 
         try {
             const { data, error } = await supabaseClient.auth.signInWithPassword({
@@ -523,6 +560,7 @@
             console.error("Account sign-in failed:", error);
             message.textContent = "We couldn't sign you in. Please check your connection and try again.";
         } finally {
+            message.removeAttribute("data-loading-text");
             button.disabled = false;
         }
 
@@ -640,13 +678,13 @@
 
     function resumeAccountDestination() {
         const params = new URLSearchParams(location.search);
-        let destination = accountDestinations.get(params.get("next"));
+        let destination = accountDestination(params.get("next"),params.get("item"));
         try {
             const pending = JSON.parse(localStorage.getItem(signupDestinationKey));
             if (pending && pending.expires <= Date.now()) localStorage.removeItem(signupDestinationKey);
             else if (pending && activeAccount && pending.account === activeAccount) {
                 localStorage.removeItem(signupDestinationKey);
-                destination ||= accountDestinations.get(pending.next);
+                destination ||= accountDestination(pending.next,pending.item);
             }
         } catch { /* Explicit account links still work without storage. */ }
         if (destination) {
@@ -828,6 +866,7 @@
 
             document.getElementById("profileMessage").textContent =
                 "Please choose a username.";
+            mcMotion.invalid(document.getElementById("username"));
 
             return;
 
@@ -842,6 +881,7 @@
 
             document.getElementById("profileMessage").textContent =
                 "Username can only contain letters, numbers, and underscores.";
+            mcMotion.invalid(document.getElementById("username"));
 
             return;
 
@@ -1217,7 +1257,8 @@
         function (event) {
             if (event.key === "Enter" && !event.isComposing) {
                 event.preventDefault();
-                logIn();
+                if(registrationMode.getAttribute("aria-pressed")==="true")signUp();
+                else logIn();
             }
         }
     );

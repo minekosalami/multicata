@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-oiPYDCaqR5yhDXndH4YBVt+uf+eTGfKryCpRblAviC0='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-EZW7ImxiiEKbxWbiUDgCz6wuD7Fu79R3+RUq3bLbHRY='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -288,7 +288,11 @@
             const link = document.createElement("a");
             link.href = "account.html?next=chat";
             link.textContent = "Sign in to join Community Chat";
-            document.getElementById("status").replaceChildren(link);
+            document.querySelector(".chat-container").classList.add("guest-chat");
+            const introduction=document.createElement("p");
+            introduction.textContent="Meet other creators and talk about what you’re making.";
+            link.className="guest-chat-action";
+            document.getElementById("status").replaceChildren(introduction,link);
             document.getElementById("accountButton").textContent =
                 "Sign In";
 

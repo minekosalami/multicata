@@ -26,7 +26,7 @@ const {database,ids}=require('../next/local-db.cjs'),{server,openVisitor}=requir
  const artTab=await popup;await artTab.waitForLoadState();
  assert(await artTab.locator('img').evaluate(img=>img.naturalWidth>0));await artTab.close();
  await p.locator('[data-back-button]').click();
- await p.locator('.inbox-menu summary').click();await p.getByRole('link',{name:'Messages',exact:true}).click();
+ await p.locator(width<=680 ? '.member-menu summary' : '.inbox-menu summary').click();await p.getByRole('link',{name:'Messages',exact:true}).click();
  await p.waitForURL('**/inbox.html');await p.goBack();
  await p.locator('.member-menu summary').click();await p.getByRole('link',{name:'Community Chat',exact:true}).click();
  await p.waitForURL('**/chat.html');await p.goBack();
@@ -35,13 +35,13 @@ const {database,ids}=require('../next/local-db.cjs'),{server,openVisitor}=requir
    await p.getByRole('button',{name:'Show all posts'}).click();await p.waitForFunction(()=>document.querySelector('#post-filter')?.value==='all' && !!document.querySelector('.post'));
  }
  await go('favorites');await p.getByText(/No favorites yet/).waitFor();
- const shuffle=p.getByRole('button',{name:'Shuffle favorites'});rec('empty favorites '+width,{enabled:await shuffle.isEnabled(),link:await p.locator('.catalogue-tools a').getAttribute('href')});
+ const shuffle=p.getByRole('button',{name:'Shuffle favorites'});rec('empty favorites '+width,{enabled:await shuffle.isEnabled(),musicLinks:await p.getByRole('link',{name:'Music',exact:true}).count()});
  if(await shuffle.isEnabled())await shuffle.click();await snap('favorites');
  await go('index');await p.locator('#music').getByRole('link',{name:'All Music',exact:true}).click();await p.locator('.record-row').first().waitFor();
  await p.locator('.record-credit a').first().click();await p.locator('.profile-page').waitFor();await p.goBack();await p.locator('.record-row').first().waitFor();
  await p.getByRole('button',{name:'Play GrassCats Pop',exact:true}).click();await p.waitForFunction(()=>document.querySelector('audio')?.currentTime>.1);
  await p.locator('.player-panel summary').filter({hasText:'Queue · 0'}).click();rec('empty queue '+width,await p.locator('.empty-queue-note').innerText());
- const dial=p.getByRole('slider',{name:'Slow playback speed'});await dial.focus();await dial.press('Home');assert.equal(await dial.getAttribute('aria-valuenow'),'0.50');
+ const dial=p.getByRole('slider',{name:'Playback speed'});await dial.focus();await dial.press('Home');assert.equal(await dial.getAttribute('aria-valuenow'),'0.50');
  rec('dial '+width,{visibleHelp:await p.locator('.slow-control').innerText(),tooltip:await dial.getAttribute('title')});
  await snap('player');await p.keyboard.press('Escape');
  await p.locator('.record-row').first().getByRole('button',{name:/^Queue /}).click();
@@ -61,8 +61,8 @@ const {database,ids}=require('../next/local-db.cjs'),{server,openVisitor}=requir
    for (const {key,value} of results) {
      if(key.startsWith('home '))assert(value.overflow===0 && value.headerMarks.every(v=>v==='none') && value.links.every(a=>a.height>=44));
      if(key==='interaction order 360')assert.deepEqual(value.dom,value.visual);
-     if(key.startsWith('empty favorites'))assert(!value.enabled && value.link==='music.html');
-     if(key.startsWith('dial '))assert.match(value.visibleHelp,/Turn left/);
+     if(key.startsWith('empty favorites'))assert(!value.enabled && value.musicLinks===1);
+     if(key.startsWith('dial '))assert.match(value.visibleHelp,/Reset/);
      if(key.startsWith('empty queue'))assert.match(value,/beside a track/);
    }
  }

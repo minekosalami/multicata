@@ -2,14 +2,19 @@
  const {node,button,link,rpc}=MC,root=document.querySelector("#moderation"),status=root.querySelector("[role=status]");
  if((await supabaseClient.rpc("support_moderator")).data!==true){status.textContent="Moderator access required.";return;}
  status.textContent="";const box=node("section"),tabs=node("select"),list=node("div"),previous=button("Previous",()=>load(-25)),next=button("Next",()=>load(25));
- tabs.setAttribute("aria-label","Review queue");for(const t of ["Reports","Contact","Appeals","Suspended users","History"])tabs.add(new Option(t,t));
+ tabs.setAttribute("aria-label","Review queue");for(const t of ["Reports","Contact","Resolved contact","Appeals","Suspended users","History"])tabs.add(new Option(t,t));
  let offset=0,version=0;
- async function load(step){offset=Math.max(0,offset+step);const current=++version;try{const rows=await rpc("review_cases",{section:tabs.value,offset_rows:offset});if(current!==version)return;list.replaceChildren();
+ async function load(step){offset=Math.max(0,offset+step);const current=++version,section=tabs.value;try{
+ const rows=await (section==="Resolved contact"?rpc("support_inbox",{archived:true,page_number:offset/25}):
+     rpc("review_cases",{section,offset_rows:offset}));if(current!==version)return;list.replaceChildren();
  for(const r of rows){const article=node("article");for(const [key,v] of Object.entries(r))if(key!=="id"&&v!=null){
    if(key==="evidence" || key==="explanation"){const details=node("details");details.append(node("summary","View "+key),node("p",v));article.append(details);}
    else article.append(node("p",key.replaceAll("_"," ")+": "+v));
  }
- if(tabs.value==="Reports")article.append(button("Escalate safety report",async()=>{try{await rpc("automod_review",{task:"Escalate report",subject:String(r.id)});status.textContent="Sent to priority review in AutoMod.";}catch{status.textContent="Could not escalate this report.";}}));
+ if(section==="Reports"){
+     if(r.kind==="article")article.append(link("Open reported article","article.html?id="+encodeURIComponent(r.target)));
+     article.append(button("Escalate safety report",async()=>{try{await rpc("automod_review",{task:"Escalate report",subject:String(r.id)});status.textContent="Sent to priority review in AutoMod.";}catch{status.textContent="Could not escalate this report.";}}));
+ }
  if(["Contact","Reports","Appeals"].includes(tabs.value))article.append(button("Mark resolved",async()=>{try{await rpc(tabs.value==="Reports"?"resolve_report":"resolve_support",{ticket:r.id});await load(0);}catch{status.textContent="Could not resolve.";}}));list.append(article);}
  if(!rows.length)list.append(node("p","No entries."));previous.disabled=!offset;next.disabled=rows.length<25;
  }catch{status.textContent="Queue unavailable.";}}
@@ -71,9 +76,4 @@
  if(!await communityDialog(type.value+" for @"+data.username+"?","Confirm action"))return;
  await rpc("moderate_member",{target:data.user_id,action:type.value,note:note.value,until_at:type.value==="Temporary suspension"?new Date(until.value).toISOString():null});status.textContent="Action recorded.";await load(0);
  }catch(err){status.textContent=err.message||"Action failed.";}};
- const compose=form("Official announcement"),title=input(compose,"Title"),body=input(compose,"Message","textarea"),audience=input(compose,"Recipients","select",["All members","Featured creators","Staff only"]),email=input(compose,"Also email recipients who opted in");email.type="checkbox";title.maxLength=150;body.maxLength=3000;title.required=body.required=true;
- const preview=node("section");compose.append(node("button","Preview announcement"),preview);let key=crypto.randomUUID();
- compose.oninput=()=>{preview.replaceChildren();key=crypto.randomUUID();};
- compose.onsubmit=e=>{e.preventDefault();const draft={request_id:key,title:title.value,body:body.value,audience:audience.value,email_delivery:email.checked};
- preview.replaceChildren(node("h3",draft.title),node("p",draft.body),node("p",draft.audience+(draft.email_delivery?" · email enabled":" · site only")),button("Confirm and send",async e=>{const b=e.currentTarget;b.disabled=true;try{await rpc("send_announcement",draft);compose.reset();preview.replaceChildren();key=crypto.randomUUID();status.textContent="Announcement published.";}catch{status.textContent="Could not confirm delivery. Retry this announcement.";b.disabled=false;}}));};
 })().catch(()=>{document.querySelector("#moderation [role=status]").textContent="Moderation unavailable.";});

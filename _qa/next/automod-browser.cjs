@@ -15,6 +15,7 @@ const {owner} = require('../radio/station.cjs');
         browser=await chromium.launch({channel:'chrome'});
         const member=await openVisitor(browser,db,errors,ids[0],360);
         await member.goto(base+'posts.html');
+        await member.locator('#compose-post').click();
         await member.locator('#postContent').fill('Link to https://warzone.ws/test');
         await member.evaluate(()=>{
             const send=window.qaDB;window.moderationRequests=[];window.postRequests=0;

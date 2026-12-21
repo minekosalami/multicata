@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-J8LW1/h+WtbxZ1XMc572ayYU/u+PYm0Omqri038SYkg='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-sGgBAQCQ0JWNfiyCnCVEhN7DQ3BF7MX3+T1GTtpvaYg='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -201,7 +201,8 @@
 
 
         <p id="guest-post-guide" hidden></p>
-        <div class="composer" hidden>
+        <button type="button" id="compose-post" class="primary-action" aria-controls="post-composer" aria-expanded="false" hidden>Write a post</button>
+        <div class="composer" id="post-composer" hidden>
 
             <label for="postContent">Write a post</label>
             <textarea
@@ -212,10 +213,15 @@
             ></textarea>
             <p id="postHelp">Posts can contain up to 1,000 characters.</p>
 
-            <label>Image <input id="postImage" type="file" accept="image/jpeg,image/png"></label>
-            <label>Music <select id="postTrack"><option value="">None</option><option value="grasscats-pop">GrassCats Pop &middot; LLiosette</option></select></label>
-            <label><input id="post-public" type="checkbox"> Let visitors read this post without signing in. Images and replies stay members-only.</label>
+            <div class="composer-attachments">
+            <details id="image-attachment"><summary>Image</summary><label>Image <input id="postImage" type="file" accept="image/jpeg,image/png"></label>
+            <button type="button" id="remove-missing-image" hidden>Remove missing image</button>
+            </details><details id="music-attachment"><summary>Music</summary><label>Music <select id="postTrack"><option value="">None</option><option value="grasscats-pop">GrassCats Pop &middot; LLiosette</option></select></label>
+            </details><details id="draft-attachment"><summary>Post drafts</summary>
+
             <label>Post drafts <select id="post-drafts"><option value="">Choose draft</option></select></label><button type="button" id="draft-save">Save draft</button><button type="button" id="draft-delete">Delete draft</button>
+            </details></div>
+            <label><input id="post-public" type="checkbox"> Let visitors read this post without signing in. Images and replies stay members-only.</label>
             <button id="postButton">
                 Post
             </button>
@@ -232,11 +238,12 @@
 
         <div id="posts" aria-live="polite">
 
-            <div class="loading">
+            <div class="loading" data-loading-text>
                 Loading posts...
             </div>
 
         </div>
+        <button type="button" id="more-public-posts" hidden>Load more public posts</button>
         <p id="feedMessage" class="message" role="status" aria-live="polite"></p>
 
     </main>
@@ -311,19 +318,50 @@
     // LOAD POSTS
     // ==========================================
 
-    let draftId=null;
+    let draftId=null, missingImage=false, draftSelection=0;
+    const postImage=document.getElementById("postImage");
+    const removeMissingImage=document.getElementById("remove-missing-image");
+    function setMissingImage(missing){
+        missingImage=missing;removeMissingImage.hidden=!missing;
+    }
+    removeMissingImage.onclick=()=>{
+        draftSelection++;setMissingImage(false);
+        message.textContent="Image removed from this draft.";
+        postImage.focus();
+    };
+    postImage.addEventListener("change",()=>{
+        if(postImage.files.length){draftSelection++;setMissingImage(false);}
+    });
     const publicPost=document.querySelector("#post-public");
+    const attachment=(kind)=>document.getElementById(kind+"-attachment");
     async function drafts(){
         const picker=document.querySelector("#post-drafts");
         const {data,error}=await supabaseClient.from("creator_drafts").select("id,content").eq("kind","post").order("updated_at",{ascending:false});
         if(error)return;
         picker.replaceChildren(new Option("Choose draft",""));for(const d of data)picker.add(new Option(d.content.text.slice(0,55)||"Post draft",d.id));picker.value=draftId||"";
-        picker.onchange=async()=>{draftId=picker.value||null;const d=data.find(x=>x.id===draftId);postContent.value=d?.content.text||"";publicPost.checked=d?.content.publicly_visible===true;document.querySelector("#postTrack").value=d?.content.track||"";const image=document.querySelector("#postImage");image.value="";
-            const selected=draftId,viewer=await MC.viewer();if(viewer&&d){const stored=await draftFiles(viewer.id,d.id,"get");if(stored?.image&&draftId===selected){const dt=new DataTransfer();dt.items.add(stored.image);image.files=dt.files;}}
+        picker.onchange=async()=>{
+            const selection=++draftSelection;
+            draftId=picker.value||null;
+            const draft=data.find(x=>x.id===draftId);
+            postContent.value=draft?.content.text||"";
+            publicPost.checked=draft?.content.publicly_visible===true;
+            if(draft?.content.hasImage)attachment("image").open=true;
+            if(draft?.content.track)attachment("music").open=true;
+            document.querySelector("#postTrack").value=draft?.content.track||"";
+            postImage.value="";message.textContent="";
+            setMissingImage(Boolean(draft?.content.hasImage));
+            if(!draft)return;
+            const viewer=await MC.viewer();
+            const stored=viewer?await draftFiles(viewer.id,draft.id,"get").catch(()=>null):null;
+            if(selection!==draftSelection)return;
+            if(stored?.image){
+                const files=new DataTransfer();files.items.add(stored.image);postImage.files=files.files;
+                setMissingImage(false);
+            }else if(missingImage)message.textContent="This draft’s image isn’t on this device. Select it again or remove it.";
         };
     }
     document.querySelector("#draft-save").onclick=async()=>{
-        const content={text:postContent.value,publicly_visible:publicPost.checked,track:document.querySelector("#postTrack").value};
+        const content={text:postContent.value,publicly_visible:publicPost.checked,track:document.querySelector("#postTrack").value,hasImage:missingImage||Boolean(postImage.files.length)};
         const id=draftId||crypto.randomUUID();const viewer=await MC.viewer();if(!viewer)return;
         try{await draftFiles(viewer.id,id,"put",{image:document.querySelector("#postImage").files[0]});}catch{message.textContent="Could not save the attachment on this device.";return;}
         const t=supabaseClient.from("creator_drafts");
@@ -333,35 +371,84 @@
     document.querySelector("#draft-delete").onclick=async()=>{
         if(!draftId||!await communityDialog("Delete this post draft?","Delete draft"))return;
         const {error}=await supabaseClient.from("creator_drafts").delete().eq("id",draftId);if(error){message.textContent="Could not delete draft.";return;}
-        const viewer=await MC.viewer();if(viewer)await draftFiles(viewer.id,draftId,"delete");draftId=null;postContent.value="";publicPost.checked=false;document.querySelector("#postImage").value="";await drafts();
+        const viewer=await MC.viewer();if(viewer)await draftFiles(viewer.id,draftId,"delete");draftId=null;draftSelection++;setMissingImage(false);postContent.value="";publicPost.checked=false;postImage.value="";await drafts();
     };
     supabaseClient.auth.getUser().then(({data})=>{if(data.user)drafts();});
-    const composeMode = new URLSearchParams(location.search).get("compose");
-    let focusComposer = ["post","image"].includes(composeMode);
-    async function loadPosts() {
+    const composeParams=new URLSearchParams(location.search);
+    const composeMode=composeParams.get("compose");
+    if(composeMode==="image")attachment("image").open=true;
+    if(composeParams.has("track"))attachment("music").open=true;
+    let focusComposer=["post","image"].includes(composeMode) || composeParams.has("track");
+    const composer=document.querySelector("#post-composer"),composeButton=document.querySelector("#compose-post");
+    let composerOpen=focusComposer;
+    function showComposer(open){
+        composerOpen=open;
+        composer.hidden=!open;
+        composeButton.setAttribute("aria-expanded",String(open));
+        composeButton.textContent=open?"Close composer":"Write a post";
+    }
+    composeButton.onclick=()=>{
+        showComposer(!composerOpen);
+        if(composerOpen)postContent.focus();
+    };
+    const morePublicPosts=document.getElementById("more-public-posts");
+    const publicPageSize=30;
+    let publicCursor=null, feedRevision=0;
+    morePublicPosts.onclick=()=>loadPosts(true).catch(()=>{
+        document.getElementById("feedMessage").textContent="Could not load more posts. Try again.";
+        morePublicPosts.disabled=false;
+    });
+    async function loadPosts(append=false) {
+        const revision=++feedRevision;
+        if(!append){publicCursor=null;morePublicPosts.hidden=true;}
+        morePublicPosts.disabled=true;
 
         const {data: {user: viewer}} = await supabaseClient.auth.getUser();
         document.getElementById("feed-sort").hidden = !viewer || new URLSearchParams(location.search).has("post");
-        document.querySelector(".composer").hidden = !viewer;
+        composeButton.hidden=!viewer;
+        if(viewer)showComposer(composerOpen);
+        else composer.hidden=true;
         const guide=document.querySelector("#guest-post-guide");
         guide.hidden=Boolean(viewer);
-        if(!viewer)guide.replaceChildren("Browse posts shared publicly. ",MC.link(focusComposer?"Sign in to post":"Sign in to see member posts and reply","account.html?next="+(focusComposer?composeMode:"posts")));
+        const selected = new URLSearchParams(location.search).get("post");
+        if(!viewer){
+            const track=composeParams.get("track");
+            const destination=new URL("account.html",location.href);
+            if(focusComposer&&track){
+                destination.searchParams.set("next","share-track");
+                destination.searchParams.set("item",track);
+            }else if(selected){
+                destination.searchParams.set("next","post-detail");
+                destination.searchParams.set("item",selected);
+            }else destination.searchParams.set("next",focusComposer?(composeMode||"post"):"posts");
+            guide.replaceChildren("Browse posts shared publicly. ",MC.link(
+                focusComposer?"Sign in to post":"Sign in to see member posts and reply",destination.href));
+        }
         if (viewer&&focusComposer) {
             focusComposer = false;
             document.getElementById(composeMode === "image" ? "postImage" : "postContent").focus();
         }
         const choice = document.getElementById("post-filter").value;
-        const selected = new URLSearchParams(location.search).get("post");
         const publicFields="id,user_id,content,created_at,track,track_id,publicly_visible";
-        let query = supabaseClient.from("posts").select(viewer?"*":publicFields).order("created_at",{ascending:false});
-        if(!viewer)query=query.eq("publicly_visible",true).limit(30);
+        const publicFeed=!viewer&&!selected;
+        let query = supabaseClient.from("posts").select(viewer?"*":publicFields).order("created_at",{ascending:false}).order("id",{ascending:false});
+        if(!viewer)query=query.eq("publicly_visible",true);
+        if(publicFeed)query=supabaseClient.rpc("public_post_page",{
+            before_time:publicCursor?.created_at||null,before_id:publicCursor?.id||null
+        });
         if (selected) query=query.eq("id",selected);
         else if (choice==="following") {
             query=supabaseClient.rpc("followed_posts");
         }
-        const {data:posts,error:postsError}=await query;
+        const stopSkeleton=mcMotion.skeleton(postsContainer,"post",append?2:3);
+        let postsResult;
+        try{postsResult=await query;}finally{stopSkeleton();}
+        const {data:rows,error:postsError}=postsResult;
+        if(revision!==feedRevision)return;
+        const posts=publicFeed?rows?.slice(0,publicPageSize):rows;
 
         if (postsError) {
+            if(append)throw postsError;
 
             console.error(postsError);
 
@@ -374,6 +461,8 @@
 
 
         if (!posts || posts.length === 0) {
+            morePublicPosts.hidden=true;
+            if(append)return;
 
             const empty = document.createElement("div");
             empty.className = "no-posts";
@@ -433,6 +522,7 @@
                 "user_id",
                 userIds
             );
+        if(revision!==feedRevision)return;
 
 
         if (profilesError) {
@@ -472,7 +562,14 @@
         // CLEAR POSTS
         // ==========================================
 
-        postsContainer.innerHTML = "";
+        if(!append)postsContainer.replaceChildren();
+        const revealFrom=postsContainer.childElementCount;
+        if(publicFeed){
+            publicCursor=posts.at(-1);
+            morePublicPosts.hidden=rows.length<=publicPageSize;
+            morePublicPosts.disabled=false;
+            document.getElementById("feedMessage").textContent="";
+        }
 
 
         // ==========================================
@@ -639,7 +736,8 @@
             );
 
         }
-
+        mcMotion.reveal([...postsContainer.children].slice(revealFrom,revealFrom+6));
+        if(viewer)MC.postCommentCounts(postsContainer,posts.map(post=>post.id));
     }
 
 
@@ -655,6 +753,10 @@
 
         const image = document.getElementById("postImage");
         const track = document.getElementById("postTrack");
+        if (missingImage && !image.files.length) {
+            message.textContent="Select the missing image again or remove it before posting.";
+            return;
+        }
         if (!content && !image.files.length && !track.value) {
 
             message.textContent =
@@ -709,11 +811,11 @@
             return;
         }
 
-        if(draftId){await draftFiles(user.id,draftId,"delete");draftId=null;await drafts();}
+        if(draftId){await draftFiles(user.id,draftId,"delete");draftId=null;draftSelection++;setMissingImage(false);await drafts();}
         if(postContent.value.trim()===content)postContent.value = "";
         if(image.files[0]===submittedImage)image.value="";
         if(track.value===submittedTrack)track.value="";
-        message.textContent = "Your post has been published.";
+        mcMotion.published(message,"Your post has been published.",postButton);
         await loadPosts();
         } catch (error) {
         console.error("Could not publish post:", error);
@@ -744,11 +846,13 @@
     loadTrackChoices();
     document.getElementById("post-filter").onchange=()=>loadPosts().catch(()=>{postsContainer.textContent="Could not load posts.";});
     updateAccountButton();
-    loadPosts().catch(function (error) {
-        console.error("Could not load posts:", error);
-        postsContainer.innerHTML =
-            '<div class="no-posts" role="status">Posts could not be loaded. Please refresh and try again.</div>';
-    });
+    document.addEventListener("DOMContentLoaded",()=>{
+        loadPosts().catch(function (error) {
+            console.error("Could not load posts:", error);
+            postsContainer.innerHTML =
+                '<div class="no-posts" role="status">Posts could not be loaded. Please refresh and try again.</div>';
+        });
+    },{once:true});
 
 </script>
 

@@ -37,7 +37,7 @@ export async function showWelcomeLetter(auth) {
         <label class="welcome-letter-preference"><input type="checkbox"> Don't show this again</label>
         <div class="welcome-letter-actions">
             <button type="button" data-explore>Explore MultiCata</button>
-            <a href="account.html#signupUsername">Create an account</a>
+            <a href="account.html?signup">Create an account</a>
         </div>`;
 
     const preference = letter.querySelector("input");

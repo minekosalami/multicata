@@ -58,9 +58,9 @@ body.orbit-home {
  .orbit-stage .bart{transform:translateX(calc(-1 * var(--radius))) translate(-50%,-50%)}
 }
 .flight-index{display:flex;flex-direction:column;background:#fff2bf;border:3px double #89715b;padding:.6rem .8rem;box-shadow:3px 4px #0e0d20}
-.portal>.welcome-print{box-sizing:border-box;width:100%;padding:0;background:#fff;border:5px solid #000}
-.portal>.welcome-print::before,.portal>.welcome-print::after{content:none}
-.portal>.welcome-print img{width:100%;height:auto;max-height:none;border:0;outline:0;box-shadow:none;transform:none}
+.flight-deck>.welcome-print{box-sizing:border-box;width:100%;padding:0;background:#fff;border:5px solid #000}
+.flight-deck>.welcome-print::before,.flight-deck>.welcome-print::after{content:none}
+.flight-deck>.welcome-print img{width:100%;height:auto;max-height:none;border:0;outline:0;box-shadow:none;transform:none}
 .flight-index .contents{padding:.6rem 0 0;border:0;background:none;flex:1}
 .flight-index .contents h2{font-size:1.22rem}.flight-index .contents a{font-size:.9rem;min-height:29px}
 .orbit-home .update-strip{margin-block:var(--opening-gap);border:1px solid #7f7194;border-inline:7px double #736982;background:#efe4e7}
@@ -196,9 +196,36 @@ body.orbit-home{position:relative;--spark:radial-gradient(ellipse 3.5px 1px at 5
 
 .orbit-home .flight-deck {grid-template-columns:minmax(0,1fr)}
 .orbit-home .portal-grid {align-items:stretch}
+.home-spotlight {
+    display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.7rem 1.5rem;
+    margin:1rem 0;padding:.7rem 1rem;border:3px double #9f8b9e;
+    background:#f2e5ec;color:#39283f;box-shadow:4px 4px #110d20;
+}
+.home-spotlight h2,.home-spotlight p {margin:0 0 .2rem}
+.home-spotlight .spotlight-byline {font-style:italic;color:#564057}
+.home-spotlight a {
+    display:grid;min-block-size:44px;padding:.25rem .65rem;border-inline-start:3px solid #755783;
+    color:#432f51;overflow-wrap:anywhere;
+}
+.home-spotlight a span {font:.8rem/1.4 Arial,sans-serif}
+@media(hover:hover) and (pointer:fine){.home-spotlight a:hover{background:#e9d7e9}}
 .orbit-home .portal-grid .post-station,.orbit-home .portal-grid [data-home-radio] {grid-column:1/-1}
-.home-intro,.home-settings {box-sizing:border-box;width:100%;padding:.65rem 1rem;background:#fff2dc;color:#362636;border:3px double #89715b}
-.home-intro p {margin:0}
+.home-settings {box-sizing:border-box;width:100%;padding:.65rem 1rem;background:#fff2dc;color:#362636;border:3px double #89715b}
 .home-settings summary {cursor:pointer;min-height:32px}
 .home-settings label {display:block;min-height:28px}
 .orbit-home [data-preview] .article-list article>p:last-child {display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
+
+
+.flight-deck > .welcome-print {align-self:start;background:none;background-image:none;}
+.flight-deck > .welcome-print img {width:100%;height:auto;max-height:none;object-fit:contain;}
+.orbit-tail {display:none;}
+@media (min-width: 741px) {
+    .orbit-home .flight-deck {grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);min-block-size:0;}
+    .flight-deck .orbit-stage {height:100%;min-height:clamp(8.75rem,17vw,13rem);--radius:clamp(4rem,9.5vw,9rem);}
+    .flight-deck .orbital-logo {width:clamp(7.5rem,15vw,13rem);}
+    .flight-deck .rotor {width:clamp(3.4rem,5.75vw,5.25rem);}
+    .flight-deck .rotor.bart {width:clamp(4rem,7vw,5.75rem);}
+}
+@media (max-width: 740px) {
+    .orbit-stage {height:clamp(8.5rem,28vw,12rem);}
+}

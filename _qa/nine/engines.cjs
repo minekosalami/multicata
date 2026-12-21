@@ -37,16 +37,35 @@ const {openVisitor,server}=require('../next/runtime.cjs');
                     // Supply real loopback URLs for both the 404 and the playable MP3.
                     await p.route('**/js/backend.js',async r=>{
                         const response=await r.fetch();
-                        const setup="\nconst assetBucket=supabaseClient.storage.from;supabaseClient.storage.from=name=>{const bucket=assetBucket(name);if(name==='creator-music')bucket.getPublicUrl=()=>({data:{publicUrl:new URL('../audio/qa-missing.mp3',location.href).href}});return bucket;};";
+                        const setup=`\nconst assetBucket=supabaseClient.storage.from;
+                        supabaseClient.storage.from=name=>{
+                            const bucket=assetBucket(name);
+                            if(name==='creator-music')bucket.getPublicUrl=path=>{
+                                const broken=path.endsWith('${ids[0]}.mp3');
+                                const url=new URL(broken?'../audio/qa-missing.mp3':'../audio/GrassCatsPopM.mp3',location.href);
+                                url.searchParams.set('fixture',path);
+                                return {data:{publicUrl:url.href}};
+                            };
+                            return bucket;
+                        };`;
                         await r.fulfill({response,body:await response.text()+setup});
                     });
                     await p.goto(base+'music.html');
-                    await p.locator('.record-row').nth(1).getByRole('button',{name:/^Play /}).click();
-                    await p.getByText('Recording could not be loaded.',{exact:true}).waitFor();
-                    await p.getByRole('button',{name:'Close player controls'}).click();
-                    await p.getByRole('button',{name:'Play GrassCats Pop',exact:true}).click();
-                    await p.waitForFunction(()=>document.querySelector('audio')?.currentTime>.1,null,{timeout:6000});
-                    return 'Advanced on second track';
+                    await p.evaluate(()=>{
+                        window.failedMediaSources=[];
+                        document.addEventListener('error',event=>{
+                            if(event.target instanceof HTMLAudioElement)window.failedMediaSources.push(event.target.currentSrc);
+                        },true);
+                    });
+                    await p.getByRole('button',{name:'Play Fixture recording 1',exact:true}).click();
+                    await p.waitForFunction(()=>{
+                        const audio=document.querySelector('audio');
+                        return audio?.currentSrc.includes('GrassCatsPopM.mp3')&&audio.currentTime>.1;
+                    },null,{timeout:10000});
+                    const failures=await p.evaluate(()=>window.failedMediaSources);
+                    assert.equal(failures.length,1);
+                    assert.match(failures[0],/qa-missing\.mp3/);
+                    return 'Skipped the failed source and advanced on a playable MP3';
                 });
                 const writer=await openVisitor(browser,db,errors,ids[1],360);
                 await check('Local draft restores selected file bytes and deletes them', async()=>{

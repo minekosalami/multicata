@@ -50,7 +50,7 @@ const notice='The mCata radio is disabled until data is migrated to Cloudflare R
                 if(file==='index'){
                     assert(await guest.locator('[data-home-radio]').isHidden());
                     await guest.locator('.member-menu summary').click();
-                    await guest.getByRole('link',{name:'mCata Radio',exact:true}).waitFor();
+                    assert.equal(await guest.getByRole('link',{name:'mCata Radio',exact:true}).count(),0);
                     await guest.keyboard.press('Escape');
                 }else{
                     const panel=guest.getByText(notice,{exact:true});await panel.waitFor();
@@ -74,11 +74,14 @@ const notice='The mCata radio is disabled until data is migrated to Cloudflare R
             await assert.rejects(rpc(db,id,'resolve_support($1)',[ticket]));
         }
         const mod=await openVisitor(browser,db,errors,owner,390);
-        await mod.goto(base+'support.html');await mod.getByText('Private synthetic report.').waitFor();
+        await mod.goto(base+'moderation.html');
+        const review=mod.getByRole('combobox',{name:'Review queue'});
+        await review.selectOption('Contact');
+        await mod.getByText('Private synthetic report.',{exact:false}).waitFor();
         await mod.getByRole('button',{name:'Mark resolved'}).click();
-        await mod.getByText('No messages here.').waitFor();
-        await mod.locator('#support-filter').selectOption('resolved');
-        await mod.getByText('Private synthetic report.').waitFor();
+        await mod.getByText('No entries.',{exact:true}).waitFor();
+        await review.selectOption('Resolved contact');
+        await mod.getByText('Private synthetic report.',{exact:false}).waitFor();
         await db.query('delete from article_moderators where member=$1',[owner]);
         await assert.rejects(rpc(db,owner,'support_inbox()'));
         // Simulate a verified deletion on fixture rows only. Storage is a separate service.

@@ -101,7 +101,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  const [saved]=(await db.query('select border_color,text_color,banner_path,background_path from profiles where user_id=$1',[ids[0]])).rows;
  assert(Object.values(saved).every(v=>v===null));checks.push('Reset saved; another member could not update the profile or upload to its image folder. Invalid hex rejected in the database.');
  const guest=await openVisitor(browser,db,errors,null,360);
- await guest.goto(base+'account.html');await guest.locator('#signUpButton').click();await guest.getByText('Enter your email address and password to create an account.').waitFor();await snap(guest,'registration');
+ await guest.goto(base+'account.html?signup');await guest.locator('#signUpButton').click();await guest.getByText('Enter your email address and password to create an account.').waitFor();await snap(guest,'registration');
  await guest.goto(base+'track.html?id='+ids[0].replace(/1$/,'9'));await guest.getByText('Recording unavailable.').waitFor();
  checks.push('Guest registration validation and unavailable recording rendered.');
  const account=await browser.newPage({viewport:{width:360,height:780}});
@@ -117,7 +117,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  });
  await account.goto(base+'../index.html');await account.waitForURL('**/html/index.html');
  await account.goto(base+'account.html?next=album');await account.locator('#email').fill('local@example.test');await account.locator('#password').fill('local-example-password');
- await account.locator('#signUpButton').click();await account.getByText(/^Choose a username of/).waitFor();
+ await account.locator('#show-registration').click();await account.locator('#signUpButton').click();await account.getByText(/^Choose a username of/).waitFor();
  await account.locator('#age-confirm').check();await account.locator('#policy-confirm').check();await account.locator('#signupUsername').fill('tester');
  await account.locator('#signUpButton').click();await account.getByText('That username is already taken. Choose another.').waitFor();
  await account.locator('#signupUsername').fill('RadioFan');
@@ -151,7 +151,7 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  await account.locator('#signUpButton').click();await account.getByText('Account created! Check your email to verify it.').waitFor();
  await account.goto(base+'account.html');
  await account.locator('#email').fill('local+radio@example.test');await account.locator('#password').fill('local-example-password');
- await account.locator('#logInButton').click();await account.waitForURL('**/release-editor.html?mode=album');
+ await account.locator('#show-sign-in').click();await account.locator('#logInButton').click();await account.waitForURL('**/release-editor.html?mode=album');
  await account.goto(base+'account.html');await account.locator('#editProfile').waitFor();
  await account.getByText('@RadioFan',{exact:true}).waitFor();
  await account.reload();await account.getByText('@RadioFan',{exact:true}).waitFor();
@@ -179,9 +179,10 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
  });
  assert.equal(evidence.count,2);assert.equal(evidence.pointer,'none');assert.equal(evidence.opacity,'0.23');await snap(p,'pixels-visible');
  await p.emulateMedia({reducedMotion:'reduce'});assert.equal(await p.locator('.drift-lane').evaluate(el=>getComputedStyle(el,'::before').animationName),'none');
- await p.emulateMedia({reducedMotion:'no-preference'});await p.locator('.member-menu summary').click();await p.getByRole('button',{name:'Reduce effects',exact:true}).click();
+ await p.emulateMedia({reducedMotion:'no-preference'});await p.goto(base+'settings.html');
+ await p.getByRole('checkbox',{name:'Reduce animations'}).check();await p.goto(base+'index.html');
  assert.equal(await p.locator('.drift-lane').evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
- await p.keyboard.press('Escape');checks.push({pixels:evidence});
+ checks.push({pixels:evidence});
  await p.locator('.player-toggle').click();await p.locator('.player-panel audio').evaluate(audio=>audio.play());
  await p.locator('.slow-dial').press('Home');await p.getByRole('button',{name:'Close player controls'}).click();
  await p.evaluate(async()=>{

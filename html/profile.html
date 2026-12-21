@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-fA4O7JfIQR+NemfFB+nJT29RyKTzfYSoKb/8Uaf5jyQ='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'none'; object-src 'none'; frame-src 'self'; form-action 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2 'sha256-JWOM9HRv5aFq20s7d3ccTKevgwBJhh+yqWAeey9SGyE='; script-src-attr 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob: data:; media-src 'self' https://ncmizvdipzjwiknslohn.supabase.co blob:; connect-src 'self' https://ncmizvdipzjwiknslohn.supabase.co wss://ncmizvdipzjwiknslohn.supabase.co; worker-src 'self' blob:">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -957,14 +957,36 @@
 
         applyProfileOptions(profileArea, data);
         const member = await MC.viewer();
-        await MC.relationships(profileArea, data.user_id, member);
-        if(member)profileArea.append(MC.report("profile",data.user_id));
+        const profileInfo=profileArea.querySelector(".profile-information");
+        const profileActions=MC.node("div",null,"profile-actions");
+        profileInfo.append(profileActions);
+        if(member && member.id!==data.user_id){
+            const message=MC.link("Send a private message","inbox.html?peer="+encodeURIComponent(data.user_id));
+            message.className="posts-button";
+            profileActions.append(message,MC.moreActions(MC.report("profile",data.user_id)));
+        }
+        await MC.relationships(profileActions,data.user_id,member);
+        await loadProfileShowcase(profileArea,data,member);
         await loadDiscography(profileArea, data);
-        profileArea.append(MC.discussion("guestbook",data.user_id,member,data.user_id));
         await loadUserPosts(
             data.user_id,
             data
         );
+        const guestbook=MC.discussion("guestbook",data.user_id,member,data.user_id);
+        guestbook.id="profile-guestbook";
+        if(!location.hash)guestbook.open=false;
+        const music=profileArea.querySelector(".discography");
+        const postsHeading=Array.from(profileArea.querySelectorAll("h2,h3")).find(heading=>heading.textContent.trim()==="Posts");
+        const sections=MC.node("nav",null,"profile-sections");
+        sections.setAttribute("aria-label","Profile sections");
+        if(music){music.id="profile-music";sections.append(MC.link("Music","#profile-music"));}
+        if(postsHeading){postsHeading.id="profile-posts";sections.append(MC.link("Posts","#profile-posts"));}
+        const guestbookLink=MC.link("Guestbook","#profile-guestbook");
+        guestbookLink.addEventListener("click",()=>{guestbook.open=true;});
+        sections.append(MC.link("Art","art.html?artist="+encodeURIComponent(data.user_id)),guestbookLink);
+        profileArea.querySelector(".profile-card").after(sections);
+        profileArea.append(guestbook);
+
 
     }
 
@@ -986,12 +1008,6 @@
             prompt.textContent = "Sign in to view posts";
             document.getElementById("profileArea").append(prompt);
             return;
-        }
-        if (viewer.id !== userId) {
-            const link = document.createElement("a");
-            link.href = "inbox.html?peer=" + encodeURIComponent(userId);
-            link.textContent = "Send a private message";
-            document.querySelector(".profile-information").append(link);
         }
         const {
             data: posts,
@@ -1304,6 +1320,7 @@
         // ADD POSTS TO PROFILE
         // ======================================
 
+        MC.postCommentCounts(postsSection,posts.map(post=>post.id));
         document
             .getElementById(
                 "profileArea"

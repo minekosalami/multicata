@@ -67,7 +67,6 @@ const out=process.env.RADIO_QA_DIR||__dirname;
   a.on('request',r=>{if(isRecording(r))audioRequests++;});
   a.on('requestfinished',async r=>{if(isRecording(r))try{transfer+=(await r.sizes()).responseBodySize;}catch{}});
   await a.goto(url+'index.html');await a.locator('.radio-widget').scrollIntoViewIfNeeded();await a.locator('[data-air].on').waitFor();assert.equal(audioRequests,0);results.homeAudioRequests=audioRequests;
-  await a.getByText('Customize homepage',{exact:true}).waitFor();
   await a.evaluate(async()=>{
     const station=await multiCataPlayer.getRadio(),rpc=supabaseClient.rpc;
     await station.refresh();

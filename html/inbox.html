@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="../css/site.css">
     <script src="../js/site.js" defer></script><script src="../js/player.js" defer></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2"></script>
-    <script src="../js/backend.js"></script><script src="../js/inbox.js" defer></script>
+    <script src="../js/backend.js"></script><script src="../js/social.js"></script><script src="../js/inbox.js" defer></script>
     <link rel="stylesheet" href="../css/community.css">
     <link rel="stylesheet" href="../css/listening-room.css">
 <link rel="stylesheet" href="../css/renaissance.css">
@@ -22,7 +22,17 @@
             <a href="account.html" id="accountButton">Account</a>
         </nav>
     </header>
-<main data-session-view><h1>Private messages</h1><nav id="threads" aria-label="Conversations"></nav>
-<h2 id="conversation"></h2><button hidden id="block"></button><button hidden id="older">Load earlier messages</button>
+<main data-session-view><h1>Private messages</h1>
+<div class="inbox-layout">
+<aside class="inbox-sidebar" aria-label="Conversation list">
+<div id="thread-filters" class="search-fields" hidden>
+    <label>Find a conversation <input id="thread-query" type="search" maxlength="100"></label>
+    <label class="filter-check"><input id="thread-unread" type="checkbox"> Unread only</label>
+</div>
+<nav id="threads" aria-label="Conversations"></nav>
+</aside><section class="inbox-conversation" aria-labelledby="conversation">
+<a class="inbox-back posts-button" href="inbox.html">Back to conversations</a>
+<div class="inbox-conversation-heading"><h2 id="conversation"></h2><button hidden id="block"></button></div>
+<button hidden id="older">Load earlier messages</button>
 <ol id="history"></ol><form id="send" hidden><label>Message<textarea name="body" required maxlength="2000"></textarea></label>
-<button name="submitButton">Send</button></form><p id="status" role="status"></p></main></body></html>
+<button name="submitButton">Send</button></form></section></div><p id="status" role="status"></p></main></body></html>
